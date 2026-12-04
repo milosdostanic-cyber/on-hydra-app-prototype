@@ -70,6 +70,9 @@ export function computeCp(method: CpMethod, inputs: Record<string, number | stri
     case 'G':
     case 'H':
       return clampCp(0.4 + num('sDs') * 0.15);
+    case 'I':
+      // Canadian method: Vp per NBC 2020, shown in place of Cp.
+      return clampCp(0.3 + num('s02') * 0.2);
     default:
       return 0.4;
   }

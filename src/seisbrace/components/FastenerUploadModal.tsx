@@ -30,7 +30,7 @@ export function FastenerUploadModal({ open, onUpload, onCancel }: Props) {
         message.success(`${fileList.length} file${fileList.length === 1 ? '' : 's'} attached (stub).`);
       }}
       onCancel={onCancel}
-      destroyOnClose
+      destroyOnHidden
     >
       <Typography.Paragraph type="secondary">
         Attach manufacturer fastener calculation PDFs to this project. They appear under uploaded files.

@@ -8,18 +8,20 @@
  * the prototype — no real calculation engine is ported.
  */
 
+/** Code requirement values as in the real app (`NFPA_13_2016` … `NFPA_13_2025`). */
 export type SeismicCodeRequirement =
-  | 'ASCE_7_16'
-  | 'ASCE_7_22'
+  | 'NFPA_13_2016'
+  | 'NFPA_13_2019'
   | 'NFPA_13_2022'
-  | 'IBC_2021';
+  | 'NFPA_13_2022_TIA_22_8'
+  | 'NFPA_13_2025';
 
 export type SeismicDesignUnit = 'IMPERIAL' | 'METRIC';
 
 export type SeismicDesignLoadType = 'UL' | 'FM';
 
-/** Step 2 seismic coefficient calculation method (ZIP `CPCalculationMethod` A–H). */
-export type CpMethod = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H';
+/** Step 2 seismic coefficient method. A–H are US methods, I is the Canadian NBC 2020 method (Vp). */
+export type CpMethod = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I';
 
 export type BraceStatus = 'COMPLETE' | 'INCOMPLETE';
 
@@ -107,14 +109,20 @@ export type SwivelType = {
   id: string;
   name: string;
   figureNumber: string;
+  /** Part photo URL. */
+  image: string;
   listedLoadRating: number;
   adjustedLoadRating: number;
+  /** Not available with the current configuration (shown disabled). */
+  disabled?: boolean;
 };
 
 export type PipeAttachment = {
   id: string;
   name: string;
   figureNumber: string;
+  /** Part photo URL. */
+  image: string;
   size: string;
   capacity: number;
 };

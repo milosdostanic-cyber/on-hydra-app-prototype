@@ -1,23 +1,23 @@
-import { DownloadOutlined, FileTextOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { DownloadOutlined, LayoutOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { Key } from 'react';
 
 import { useActiveProject } from '../../context/ActiveProjectContext';
+import { useSubmittalPackages } from '../../context/SubmittalPackagesContext';
 import { BomPageHeader } from '../../bom/layout/BomPageHeader';
-import { PageBackButton } from '../../shell/PageBackButton';
+import { EmptyStateBlock } from '../../ui/EmptyStateBlock';
 import {
   Alert,
   App,
   AppSearchInput,
-  INLINE_SEARCH_CONTROL_SIZE,
   Button,
   Card,
   Divider,
-  Empty,
   Flex,
   Select,
   Space,
+  Tooltip,
   Typography,
   theme,
 } from '../../ui/antd';
@@ -25,17 +25,18 @@ import { BraceTable } from '../components/BraceTable';
 import { DesignsList } from '../components/DesignsList';
 import { FastenerUploadModal } from '../components/FastenerUploadModal';
 import { FileListSection } from '../components/FileListSection';
-import { SubmittalOptionsModal } from '../components/SubmittalOptionsModal';
+import { SubmittalManagerLinkSection } from '../components/SubmittalManagerLinkSection';
+import { SubmittalOptionsModal, type ReportSubmittalChoice } from '../components/SubmittalOptionsModal';
 import { useSeisBrace } from '../context/SeisBraceContext';
 import { useSeisBraceWizard } from '../context/SeisBraceWizardContext';
 import type { Brace, SeisBraceFile, SeismicDesign } from '../types';
-import { hydraBaseStrong, hydraTextStyleToReactCss } from '../../theme/hydraTypography';
+import { designSubmittalParts } from '../utils/submittalParts';
 
 type SortKey = 'date' | 'name';
 
 const SORT_OPTIONS = [
-  { value: 'date', label: 'Sort: Date' },
-  { value: 'name', label: 'Sort: Name' },
+  { value: 'name', label: 'Name' },
+  { value: 'date', label: 'Date' },
 ];
 
 export function SeisBraceLandingPage() {
@@ -43,26 +44,20 @@ export function SeisBraceLandingPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const { projectId, project } = useActiveProject();
-  const {
-    designsForProject,
-    bracesForDesign,
-    filesForProject,
-    copyDesign,
-    deleteDesign,
-    addFile,
-    deleteFile,
-  } = useSeisBrace();
+  const { designsForProject, bracesForDesign, filesForProject, copyDesign, deleteDesign, addFile, deleteFile } =
+    useSeisBrace();
   const { resetDraft } = useSeisBraceWizard();
+  const { packageForSeisBraceDesign, syncSeisBracePackage } = useSubmittalPackages();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const designs = useMemo(
-    () => (projectId ? designsForProject(projectId) : []),
-    [projectId, designsForProject],
-  );
+  const designs = useMemo(() => (projectId ? designsForProject(projectId) : []), [projectId, designsForProject]);
 
   const [selectedDesignId, setSelectedDesignId] = useState<string | null>(null);
   const [selectedBraceKeys, setSelectedBraceKeys] = useState<Key[]>([]);
+  /** Typed text, applied with the "Search" button or Enter (UX-005). */
   const [searchText, setSearchText] = useState('');
-  const [sortKey, setSortKey] = useState<SortKey>('date');
+  const [query, setQuery] = useState('');
+  const [sortKey, setSortKey] = useState<SortKey>('name');
   const [submittalOpen, setSubmittalOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
 
@@ -71,8 +66,42 @@ export function SeisBraceLandingPage() {
     setSelectedDesignId(null);
     setSelectedBraceKeys([]);
     setSearchText('');
-    setSortKey('date');
+    setQuery('');
+    setSortKey('name');
   }, [projectId]);
+
+  // Deep link from Submittal Manager: `/seisbrace?design=<id>` opens that design (SUBMGR-26).
+  const pendingDesignIdRef = useRef<string | null>(searchParams.get('design'));
+  useEffect(() => {
+    if (searchParams.has('design')) setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  // Drop the deep link once it is applied (kept until then so StrictMode re-runs do not lose it).
+  useEffect(() => {
+    if (pendingDesignIdRef.current && selectedDesignId === pendingDesignIdRef.current) {
+      pendingDesignIdRef.current = null;
+    }
+  }, [selectedDesignId]);
+
+  const q = query.trim().toLowerCase();
+
+  // Real app: a design matches by name or notes, or when one of its braces matches by name.
+  const sortedDesigns = useMemo(() => {
+    const list = q
+      ? designs.filter(
+          (d) =>
+            d.displayName.toLowerCase().includes(q) ||
+            (d.notes ?? '').toLowerCase().includes(q) ||
+            bracesForDesign(d.id).some((b) => b.displayName.toLowerCase().includes(q)),
+        )
+      : [...designs];
+    list.sort((a, b) =>
+      sortKey === 'name'
+        ? a.displayName.localeCompare(b.displayName)
+        : new Date(a.projectDate).getTime() - new Date(b.projectDate).getTime(),
+    );
+    return list;
+  }, [designs, q, sortKey, bracesForDesign]);
 
   // Keep a valid design selected as the list changes.
   useEffect(() => {
@@ -80,29 +109,28 @@ export function SeisBraceLandingPage() {
       setSelectedDesignId(null);
       return;
     }
+    const pending = pendingDesignIdRef.current;
+    if (pending && designs.some((d) => d.id === pending)) {
+      setSelectedDesignId(pending);
+      return;
+    }
     if (!selectedDesignId || !designs.some((d) => d.id === selectedDesignId)) {
-      setSelectedDesignId(designs[0].id);
+      setSelectedDesignId(sortedDesigns[0]?.id ?? designs[0].id);
     }
-  }, [designs, selectedDesignId]);
-
-  const sortedDesigns = useMemo(() => {
-    const list = [...designs];
-    if (searchText.trim()) {
-      const q = searchText.toLowerCase();
-      return list.filter((d) => d.displayName.toLowerCase().includes(q));
-    }
-    list.sort((a, b) =>
-      sortKey === 'name'
-        ? a.displayName.localeCompare(b.displayName)
-        : new Date(b.projectDate).getTime() - new Date(a.projectDate).getTime(),
-    );
-    return list;
-  }, [designs, searchText, sortKey]);
+  }, [designs, sortedDesigns, selectedDesignId]);
 
   const selectedDesign = designs.find((d) => d.id === selectedDesignId);
-  const braces = useMemo(
-    () => bracesForDesign(selectedDesignId ?? undefined),
-    [selectedDesignId, bracesForDesign],
+  const braces = useMemo(() => bracesForDesign(selectedDesignId ?? undefined), [selectedDesignId, bracesForDesign]);
+  const designParts = useMemo(() => designSubmittalParts(braces), [braces]);
+  const visibleBraces = useMemo(() => {
+    if (!q || !selectedDesign) return braces;
+    // The design itself matches: show all its braces. Otherwise only the matching braces.
+    if (selectedDesign.displayName.toLowerCase().includes(q)) return braces;
+    return braces.filter((b) => b.displayName.toLowerCase().includes(q));
+  }, [braces, q, selectedDesign]);
+  const linkedPackage = packageForSeisBraceDesign(selectedDesignId ?? undefined);
+  const linkedPackageOutOfDate = Boolean(
+    linkedPackage?.source && linkedPackage.source.signature !== designParts.signature,
   );
   const projectFiles = projectId ? filesForProject(projectId) : [];
   const submittalFiles = projectFiles.filter((f) => f.kind === 'submittal');
@@ -147,7 +175,7 @@ export function SeisBraceLandingPage() {
     resetDraft({
       seismicDesignId: brace.seismicDesignId,
       braceId: brace.id,
-      codeRequirement: selectedDesign?.codeRequirement ?? 'ASCE_7_22',
+      codeRequirement: selectedDesign?.codeRequirement ?? 'NFPA_13_2022',
       unit: selectedDesign?.unit ?? 'IMPERIAL',
       loadType: selectedDesign?.loadType ?? 'UL',
       braceName: brace.name,
@@ -158,24 +186,83 @@ export function SeisBraceLandingPage() {
       cpInputs: cfg?.cpInputs ?? { ss: 1 },
       orientation: cfg?.orientation ?? brace.braceDescription,
       segments: cfg?.segments ?? [
-        { id: 'seg-1', pipeSize: '2"', pipeType: 'Sch 40', pipeLength: 20, pipeWeight: 5 },
+        {
+          id: 'seg-1',
+          pipeSize: '2 NPS',
+          pipeType: 'Steel Sch 40',
+          pipeLength: 20,
+          pipeWeight: 5,
+        },
       ],
       structure: cfg?.structure ?? brace.structure,
       isStructureUserDefined: cfg?.isStructureUserDefined ?? brace.isStructureUserDefined,
-      substrate: cfg?.substrate ?? 'Cracked concrete',
+      substrate: cfg?.substrate ?? 'Normal weight concrete',
       fastener: cfg?.fastener ?? brace.fastener,
       isFastenerUserDefined: cfg?.isFastenerUserDefined ?? brace.isFastenerUserDefined,
-      fastenerOrientation: cfg?.fastenerOrientation ?? 'Vertical',
+      fastenerOrientation: cfg?.fastenerOrientation ?? 'ABC',
       fastenerSize: cfg?.fastenerSize ?? '1/2"',
       braceAngleMin: cfg?.braceAngleMin ?? 30,
-      braceAngleMax: cfg?.braceAngleMax ?? 60,
+      braceAngleMax: cfg?.braceAngleMax ?? 59,
       lrMax: cfg?.lrMax ?? 200,
-      braceMember: cfg?.braceMember ?? 'Pipe 1" Sch 40',
+      braceMember: cfg?.braceMember ?? '1 NPS Sch 40',
       swivelTypeId: cfg?.swivelTypeId ?? null,
       pipeAttachmentId: cfg?.pipeAttachmentId ?? null,
       structuralAttachmentId: cfg?.structuralAttachmentId ?? null,
     });
     navigate('/seisbrace/wizard/seismic-coefficient');
+  };
+
+  const submittalManagerPath = projectId ? `/projects/${projectId}/submittal` : '/dashboard';
+
+  const sendDesignToSubmittalManager = () => {
+    if (!projectId || !selectedDesign) return;
+    const result = syncSeisBracePackage({
+      projectId,
+      seismicDesignId: selectedDesign.id,
+      designName: selectedDesign.displayName,
+      parts: designParts.parts,
+      signature: designParts.signature,
+    });
+    const key = `submittal-sync-${result.packageId}`;
+    message.success({
+      key,
+      duration: 6,
+      content: (
+        <span>
+          {result.created ? 'Package created in Submittal Manager' : 'Submittal Manager package updated'} with{' '}
+          {result.partCount} part{result.partCount === 1 ? '' : 's'}.{' '}
+          <Button
+            type="link"
+            size="small"
+            style={{ padding: 0, height: 'auto' }}
+            onClick={() => {
+              message.destroy(key);
+              navigate(`${submittalManagerPath}?packageId=${result.packageId}`);
+            }}
+          >
+            View package
+          </Button>
+        </span>
+      ),
+    });
+  };
+
+  const handleGenerate = (choice: ReportSubmittalChoice) => {
+    setSubmittalOpen(false);
+    if (choice.report && projectId && selectedDesign) {
+      // Stub of the real app's generated PDF: it shows up in "Submittals and Reports".
+      const slug = selectedDesign.displayName.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase();
+      addFile(projectId, `${slug}-${choice.includeSubmittal ? 'report-and-submittal' : 'report'}.pdf`, {
+        title: `${selectedDesign.displayName}: ${choice.includeSubmittal ? 'report and submittal' : 'calculations report'}`,
+        kind: 'submittal',
+      });
+      message.success(
+        choice.includeSubmittal
+          ? 'Report with submittal generated successfully and is being downloaded.'
+          : 'Report generated successfully and is being downloaded.',
+      );
+    }
+    if (choice.sendToSubmittalManager) sendDesignToSubmittalManager();
   };
 
   const handleDownloadFile = (file: SeisBraceFile) => {
@@ -192,17 +279,28 @@ export function SeisBraceLandingPage() {
 
   const hasDesigns = designs.length > 0;
 
+  /**
+   * "Report & Submittal" is on when the modal has something to do: a selected brace (report) or a
+   * brace with parts (Submittal Manager uses the whole design). The real app only checks the
+   * selection; the prototype also allows sending without one (SUBMGR-26).
+   */
+  const canOpenReportSubmittal = selectedBraceKeys.length > 0 || designParts.parts.length > 0;
+  const reportSubmittalDisabledReason =
+    braces.length === 0
+      ? 'Add a brace to this design first'
+      : !canOpenReportSubmittal
+        ? 'Finish at least one brace to create a report or a submittal'
+        : undefined;
+
   return (
     <>
       <Space orientation="vertical" size={token.marginLG} style={{ width: '100%' }}>
-        <PageBackButton to="/dashboard">Back to home</PageBackButton>
-
         {!project ? (
           <Alert
             type="info"
             showIcon
-            message="Select a construction project"
-            description="Pick a project from the top bar to scope seismic designs to the right job site."
+            title="Select a construction project"
+            description="Pick a project from the top bar to see its seismic designs."
           />
         ) : null}
 
@@ -210,152 +308,220 @@ export function SeisBraceLandingPage() {
           title="SeisBrace"
           description="Seismic designs and brace configurations for this construction project."
           actions={
-            <Button type="primary" size="large" icon={<PlusOutlined />} onClick={startNewDesign}>
-              New design
-            </Button>
+            hasDesigns ? (
+              <Space size={token.marginSM}>
+                <Button
+                  size="large"
+                  icon={<LayoutOutlined />}
+                  onClick={() => message.success('DWG file downloaded successfully')}
+                >
+                  Get DWG file
+                </Button>
+                <Tooltip title={reportSubmittalDisabledReason}>
+                  <Button
+                    type="primary"
+                    size="large"
+                    icon={<DownloadOutlined />}
+                    disabled={!canOpenReportSubmittal}
+                    onClick={() => setSubmittalOpen(true)}
+                  >
+                    Report &amp; Submittal
+                  </Button>
+                </Tooltip>
+              </Space>
+            ) : null
           }
         />
 
-        {hasDesigns ? (
-          <Flex align="center" justify="space-between" gap={token.marginSM} wrap="wrap">
-            <AppSearchInput
-              placeholder="Search designs…"
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              allowClear
-              size={INLINE_SEARCH_CONTROL_SIZE}
-              style={{ flex: '1 1 240px', maxWidth: 360 }}
-            />
-            <Flex gap={token.marginSM} align="center" wrap="wrap">
-              <Select
-                size={INLINE_SEARCH_CONTROL_SIZE}
-                value={sortKey}
-                onChange={(v) => setSortKey(v as SortKey)}
-                options={SORT_OPTIONS}
-                style={{ width: 160 }}
-              />
-              <Button size={INLINE_SEARCH_CONTROL_SIZE} icon={<DownloadOutlined />} onClick={() => message.success('DWG file download started (stub).')}>
-                Get DWG file
-              </Button>
-              <Button
-                type="primary"
-                size={INLINE_SEARCH_CONTROL_SIZE}
-                icon={<FileTextOutlined />}
-                disabled={selectedBraceKeys.length === 0}
-                onClick={() => setSubmittalOpen(true)}
-              >
-                Report &amp; Submittal
-              </Button>
-            </Flex>
-          </Flex>
-        ) : null}
-
         <Card variant="borderless" styles={{ body: { padding: 0 } }} style={cardShellStyle}>
           {!hasDesigns ? (
-            <Flex vertical align="center" justify="center" style={{ padding: `${token.paddingLG * 2}px ${token.paddingLG}px` }}>
-              <Empty
-                description={
-                  <Space orientation="vertical" size={token.marginXXS}>
-                    <Typography.Text style={hydraTextStyleToReactCss(hydraBaseStrong)}>No seismic designs yet</Typography.Text>
-                    <Typography.Text type="secondary">
-                      Create your first seismic design to start configuring braces.
-                    </Typography.Text>
-                  </Space>
-                }
-              >
-                <Button type="primary" icon={<PlusOutlined />} onClick={startNewDesign}>
-                  Create a seismic design
-                </Button>
-              </Empty>
-            </Flex>
+            <EmptyStateBlock
+              title="You have no Seismic Designs."
+              description="Start designing by creating a new one."
+              action={{
+                label: 'Create a Seismic Design',
+                icon: <PlusOutlined />,
+                onClick: startNewDesign,
+              }}
+            />
           ) : (
-            <Flex align="stretch" style={{ width: '100%', overflow: 'hidden' }}>
-              <div
+            <>
+              <Flex
+                align="center"
+                justify="space-between"
+                gap={token.marginMD}
+                wrap="wrap"
                 style={{
-                  flex: `0 0 240px`,
-                  maxWidth: 240,
-                  minWidth: 240,
-                  borderInlineEnd: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}`,
-                  overflow: 'hidden',
+                  padding: `${token.padding}px ${token.paddingMD}px`,
+                  borderBottom: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}`,
                 }}
               >
-                <DesignsList
-                  designs={sortedDesigns}
-                  selectedId={selectedDesignId}
-                  onSelect={setSelectedDesignId}
-                  onEdit={startEditDesign}
-                  onCopy={(d) => {
-                    const newId = copyDesign(d.id);
-                    if (newId) {
-                      setSelectedDesignId(newId);
-                      message.success('Design copied.');
-                    }
-                  }}
-                  onDelete={(d) => {
-                    deleteDesign(d.id);
-                    message.success('Design deleted.');
-                  }}
-                />
-              </div>
-              <div style={{ flex: 1, minWidth: 0, padding: token.paddingLG }}>
-                <BraceTable
-                  design={selectedDesign}
-                  designs={designs}
-                  braces={braces}
-                  selectedKeys={selectedBraceKeys}
-                  onSelectionChange={setSelectedBraceKeys}
-                  onEditBrace={startEditBrace}
-                  onNewBrace={startNewBrace}
-                  onBraceCopied={(designId) => {
-                    setSelectedDesignId(designId);
-                    message.success('Brace copied.');
-                  }}
-                />
+                <Flex align="center" gap={token.marginMD} wrap="wrap">
+                  <Flex align="center" gap={token.paddingXS}>
+                    <AppSearchInput
+                      placeholder="Search designs and brace configurations"
+                      value={searchText}
+                      onChange={(e) => {
+                        setSearchText(e.target.value);
+                        if (!e.target.value) setQuery('');
+                      }}
+                      onPressEnter={() => setQuery(searchText)}
+                      allowClear
+                      style={{ width: 360 }}
+                    />
+                    <Button type="primary" onClick={() => setQuery(searchText)}>
+                      Search
+                    </Button>
+                  </Flex>
+                  <Flex align="center" gap={token.marginXS}>
+                    <Typography.Text type="secondary">Sort designs by</Typography.Text>
+                    <Select
+                      value={sortKey}
+                      onChange={(v) => setSortKey(v as SortKey)}
+                      options={SORT_OPTIONS}
+                      style={{ width: 120 }}
+                      aria-label="Sort designs by"
+                    />
+                  </Flex>
+                </Flex>
+                <Typography.Text type="secondary">
+                  {designs.length} design{designs.length === 1 ? '' : 's'}
+                </Typography.Text>
+              </Flex>
 
-                {submittalFiles.length > 0 || userFiles.length > 0 ? (
-                  <Divider style={{ margin: `${token.marginLG}px 0` }} />
-                ) : null}
-
-                <Space orientation="vertical" size={token.marginLG} style={{ width: '100%' }}>
-                  <FileListSection
-                    title="Submittals and reports"
-                    files={submittalFiles}
-                    onDownload={handleDownloadFile}
-                  />
-                  <FileListSection
-                    title="User uploaded files"
-                    files={userFiles}
-                    onDownload={handleDownloadFile}
-                    onDelete={(f) => {
-                      deleteFile(f.id);
-                      message.success('File removed.');
+              <Flex align="stretch" style={{ width: '100%', overflow: 'hidden' }}>
+                <Flex
+                  vertical
+                  style={{
+                    flex: '0 0 240px',
+                    maxWidth: 240,
+                    minWidth: 240,
+                    background: token.colorFillQuaternary,
+                    borderInlineEnd: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}`,
+                  }}
+                >
+                  {sortedDesigns.length > 0 ? (
+                    <DesignsList
+                      designs={sortedDesigns}
+                      selectedId={selectedDesignId}
+                      onSelect={setSelectedDesignId}
+                      onEdit={startEditDesign}
+                      onCopy={(d) => {
+                        const newId = copyDesign(d.id);
+                        if (newId) {
+                          setSelectedDesignId(newId);
+                          message.success('Seismic design copied successfully');
+                        }
+                      }}
+                      onDelete={(d) => {
+                        deleteDesign(d.id);
+                        message.success('Seismic design deleted');
+                      }}
+                    />
+                  ) : (
+                    <Typography.Text type="secondary" style={{ padding: token.padding }}>
+                      No designs found for &ldquo;{query}&rdquo;
+                    </Typography.Text>
+                  )}
+                  <Flex
+                    justify="center"
+                    style={{
+                      marginTop: 'auto',
+                      padding: token.paddingSM,
+                      borderTop: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}`,
+                    }}
+                  >
+                    <Button icon={<PlusOutlined />} onClick={startNewDesign}>
+                      New Design
+                    </Button>
+                  </Flex>
+                </Flex>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  {q && braces.length > 0 && visibleBraces.length === 0 ? (
+                    <Typography.Text
+                      type="secondary"
+                      style={{
+                        display: 'block',
+                        margin: token.padding,
+                        padding: token.paddingSM,
+                        background: token.colorFillQuaternary,
+                        borderRadius: token.borderRadius,
+                      }}
+                    >
+                      No brace configurations found for &ldquo;{query}&rdquo;
+                    </Typography.Text>
+                  ) : null}
+                  <BraceTable
+                    design={selectedDesign}
+                    designs={designs}
+                    braces={visibleBraces}
+                    selectedKeys={selectedBraceKeys}
+                    onSelectionChange={setSelectedBraceKeys}
+                    onEditBrace={startEditBrace}
+                    onNewBrace={startNewBrace}
+                    onBraceCopied={(designId) => {
+                      setSelectedDesignId(designId);
+                      message.success('Brace copied successfully');
                     }}
                   />
-                </Space>
 
-                <Divider style={{ margin: `${token.marginLG}px 0` }} />
+                  <div
+                    style={{
+                      padding: `${token.paddingLG}px`,
+                      borderTop: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}`,
+                    }}
+                  >
+                    <Space orientation="vertical" size={token.marginLG} style={{ width: '100%' }}>
+                      {linkedPackage?.source ? (
+                        <SubmittalManagerLinkSection
+                          packageName={linkedPackage.name}
+                          syncedAt={linkedPackage.source.syncedAt}
+                          outOfDate={linkedPackageOutOfDate}
+                          onView={() => navigate(`${submittalManagerPath}?packageId=${linkedPackage.id}`)}
+                          onUpdate={sendDesignToSubmittalManager}
+                        />
+                      ) : null}
+                      <FileListSection
+                        title="Submittals and Reports"
+                        files={submittalFiles}
+                        onDownload={handleDownloadFile}
+                      />
+                      <FileListSection
+                        title="User Uploaded Files"
+                        files={userFiles}
+                        onDownload={handleDownloadFile}
+                        onDelete={(f) => {
+                          deleteFile(f.id);
+                          message.success('File deleted');
+                        }}
+                      />
+                    </Space>
 
-                <Button icon={<UploadOutlined />} onClick={() => setUploadOpen(true)}>
-                  Upload fastener calculations
-                </Button>
-              </div>
-            </Flex>
+                    <Divider style={{ margin: `${token.marginLG}px 0` }} />
+
+                    <Flex justify="center">
+                      <Button type="link" icon={<UploadOutlined />} onClick={() => setUploadOpen(true)}>
+                        Upload Fastener Calculations
+                      </Button>
+                    </Flex>
+                  </div>
+                </div>
+              </Flex>
+            </>
           )}
         </Card>
       </Space>
 
       <SubmittalOptionsModal
         open={submittalOpen}
+        designName={selectedDesign?.displayName ?? ''}
         selectedBraceCount={selectedBraceKeys.length}
-        projectFiles={projectFiles}
-        onGenerate={({ includeSubmittal }) => {
-          setSubmittalOpen(false);
-          message.success(
-            includeSubmittal
-              ? 'Report and submittal generation queued (stub).'
-              : 'Report generation queued (stub).',
-          );
-        }}
+        designPartCount={designParts.parts.length}
+        includedBraceCount={designParts.includedBraceCount}
+        skippedBraceCount={designParts.skippedBraceCount}
+        linkedPackageName={linkedPackage?.name}
+        attachmentFiles={userFiles}
+        onGenerate={handleGenerate}
         onCancel={() => setSubmittalOpen(false)}
       />
 

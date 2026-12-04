@@ -43,7 +43,7 @@ export function BraceConfigurationStep() {
     patchDraft({
       segments: [
         ...draft.segments,
-        { id: `seg-${Date.now()}`, pipeSize: '2"', pipeType: 'Sch 40', pipeLength: 10, pipeWeight: 5 },
+        { id: `seg-${Date.now()}`, pipeSize: '2 NPS', pipeType: 'Steel Sch 40', pipeLength: 10, pipeWeight: 5 },
       ],
     });
   };
@@ -153,7 +153,7 @@ export function BraceConfigurationStep() {
     <Space orientation="vertical" size={token.marginLG} style={{ width: '100%' }}>
       <div>
         <Typography.Title level={4} style={{ margin: 0 }}>
-          Define Brace Type and Zone of Influence
+          3. Define Brace Type and Zone of Influence
         </Typography.Title>
         <PageDescription>
           Choose the brace orientation, then describe the pipe segments in the zone of influence.

@@ -1,101 +1,156 @@
-import { PlusOutlined } from '@ant-design/icons';
-import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { DoubleRightOutlined, PlusOutlined } from '@ant-design/icons';
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { BomPageHeader } from '../bom/layout/BomPageHeader';
 import { useActionTrailModuleLifecycle } from '../context/ActionTrailContext';
+import { useActiveProject } from '../context/ActiveProjectContext';
 import { useSubmittalPackages } from '../context/SubmittalPackagesContext';
-import { PageBackButton } from '../shell/PageBackButton';
-import { Button, Empty, Space, Tooltip, Typography, theme } from '../ui/antd';
-import { PackageCard } from './components/PackageCard';
+import { useSeisBrace } from '../seisbrace/context/SeisBraceContext';
+import { designSubmittalParts } from '../seisbrace/utils/submittalParts';
+import { hydraTextStyleToReactCss, hydraTitleHeading4 } from '../theme/hydraTypography';
+import { App, Button, Card, Flex, Space, Typography, theme } from '../ui/antd';
+import { EmptyStateBlock } from '../ui/EmptyStateBlock';
+import { PackageCard, type PackageSeisBraceLink } from './components/PackageCard';
 import { PackageCreateEditModal } from './components/PackageCreateEditModal';
 import { PdfPreviewModal } from './components/PdfPreviewModal';
 import type { SubmittalPackage } from './types';
-import { hydraBaseStrong, hydraTextStyleToReactCss } from '../theme/hydraTypography';
 
 /**
- * Submittal packages list for the active construction project — replaces the old `SubmittalModule`
- * stub at `/projects/:projectId/submittal`. Construction project context (title, breadcrumb) is
- * provided by the shell, so this page only owns the packages surface.
+ * Submittal Manager for the active construction project, rebuilt after the real app's
+ * `ProjectDetailPage` ("Package Manager"): page header with "Browse Product Catalog", then the
+ * "Submittal Packages" section with one collapsible card per package.
  */
 export function SubmittalPackagesPage() {
   const { token } = theme.useToken();
+  const { message } = App.useApp();
   const { projectId = '' } = useParams<{ projectId: string }>();
+  const [searchParams] = useSearchParams();
   useActionTrailModuleLifecycle('submittal');
-  const { packagesForProject, createPackage, updatePackage } = useSubmittalPackages();
+  const { projects } = useActiveProject();
+  const { packagesForProject, createPackage, updatePackage, syncSeisBracePackage, clearCart } =
+    useSubmittalPackages();
+  const { getDesign, bracesForDesign } = useSeisBrace();
+  const navigate = useNavigate();
   const packages = packagesForProject(projectId);
+  // The project in the URL, which can differ from the top-bar project.
+  const projectName = projects.find((p) => p.key === projectId)?.name ?? 'this project';
+
+  // One package is always open: the one in `?packageId=`, otherwise the first one.
+  const focusPackageId = searchParams.get('packageId');
+  const [chosenOpenId, setChosenOpenId] = useState<string | null>(focusPackageId);
+  useEffect(() => {
+    if (focusPackageId) setChosenOpenId(focusPackageId);
+  }, [focusPackageId]);
+  const openPackageId = packages.some((p) => p.id === chosenOpenId) ? chosenOpenId : packages[0]?.id;
+
+  /** Live state of the SeisBrace design behind a linked package (SUBMGR-26 prototype). */
+  const seisBraceLink = (pkg: SubmittalPackage): PackageSeisBraceLink | undefined => {
+    const source = pkg.source;
+    if (!source) return undefined;
+    const design = getDesign(source.seismicDesignId);
+    const current = designSubmittalParts(bracesForDesign(source.seismicDesignId));
+    return {
+      designName: design?.displayName ?? source.designName,
+      designExists: Boolean(design),
+      outOfDate: Boolean(design) && current.signature !== source.signature,
+      onOpenDesign: () => navigate(`/seisbrace?design=${source.seismicDesignId}`),
+      onUpdate: () => {
+        const result = syncSeisBracePackage({
+          projectId,
+          seismicDesignId: source.seismicDesignId,
+          designName: design?.displayName ?? source.designName,
+          parts: current.parts,
+          signature: current.signature,
+        });
+        message.success(`Package updated from SeisBrace with ${result.partCount} parts`);
+      },
+    };
+  };
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<SubmittalPackage | null>(null);
   const [previewing, setPreviewing] = useState<SubmittalPackage | null>(null);
 
+  /** Real app clears the session cart before a new catalog session. */
+  const browseCatalog = () => {
+    clearCart();
+    navigate('/search/results?q=all');
+  };
+
   return (
     <Space orientation="vertical" size={token.marginLG} style={{ width: '100%' }}>
-      <PageBackButton to={`/projects/${projectId}/content`}>Back to project workspace</PageBackButton>
-
       <BomPageHeader
-        title="Submittal packages"
-        description="Group cut sheets into packages, then preview and download the submittal PDF."
+        title="Submittal Manager"
+        description="Browse and search our product catalog to build your submittal packages. Select parts to view details and add submittals to your project."
         actions={
-          <Tooltip title="New package">
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => setCreateOpen(true)}
-              aria-label="New package"
-            />
-          </Tooltip>
+          <Button type="primary" size="large" onClick={browseCatalog} iconPlacement="end" icon={<DoubleRightOutlined />}>
+            Browse Product Catalog
+          </Button>
         }
       />
 
-      {packages.length > 0 ? (
-        <Space orientation="vertical" size={token.marginMD} style={{ width: '100%' }}>
-          {packages.map((pkg) => (
-            <PackageCard
-              key={pkg.id}
-              pkg={pkg}
-              onDownload={setPreviewing}
-              onEdit={setEditing}
+      <Flex vertical gap={token.margin}>
+        <Flex align="center" justify="space-between" gap={token.marginSM} wrap="wrap">
+          <Typography.Title level={4} style={{ ...hydraTextStyleToReactCss(hydraTitleHeading4), margin: 0 }}>
+            Submittal Packages
+          </Typography.Title>
+          {packages.length > 0 ? (
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+              Create New Submittal
+            </Button>
+          ) : null}
+        </Flex>
+
+        {packages.length > 0 ? (
+          <Flex vertical gap={token.margin}>
+            {packages.map((pkg) => (
+              <PackageCard
+                key={pkg.id}
+                pkg={pkg}
+                open={pkg.id === openPackageId}
+                onOpen={(p) => setChosenOpenId(p.id)}
+                onDownload={setPreviewing}
+                onEdit={setEditing}
+                onAddPart={browseCatalog}
+                seisBrace={seisBraceLink(pkg)}
+              />
+            ))}
+          </Flex>
+        ) : (
+          <Card
+            variant="borderless"
+            style={{ boxShadow: token.boxShadowTertiary, borderRadius: token.borderRadiusLG }}
+            styles={{ body: { padding: 0 } }}
+          >
+            <EmptyStateBlock
+              title="Welcome to your place for managing Submittals"
+              description="Start by creating a new package."
+              action={{ label: 'Create a Submittal Package', icon: <PlusOutlined />, onClick: () => setCreateOpen(true) }}
             />
-          ))}
-        </Space>
-      ) : (
-        <Empty
-          description={
-            <Space orientation="vertical" size={token.marginXS}>
-              <Typography.Text style={hydraTextStyleToReactCss(hydraBaseStrong)}>No submittal packages yet.</Typography.Text>
-              <Typography.Text type="secondary">
-                Create a package, then add cut sheets from search.
-              </Typography.Text>
-            </Space>
-          }
-        >
-          <Tooltip title="New package">
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => setCreateOpen(true)}
-              aria-label="New package"
-            />
-          </Tooltip>
-        </Empty>
-      )}
+          </Card>
+        )}
+      </Flex>
 
       <PackageCreateEditModal
         open={createOpen}
+        projectName={projectName}
         onSubmit={(name) => {
-          createPackage(projectId, name);
+          setChosenOpenId(createPackage(projectId, name));
           setCreateOpen(false);
+          message.success('Package created');
         }}
         onCancel={() => setCreateOpen(false)}
       />
 
       <PackageCreateEditModal
         open={editing !== null}
+        projectName={projectName}
         initialName={editing?.name ?? ''}
         onSubmit={(name) => {
           if (editing) updatePackage(editing.id, name);
           setEditing(null);
+          message.success('Package saved');
         }}
         onCancel={() => setEditing(null)}
       />

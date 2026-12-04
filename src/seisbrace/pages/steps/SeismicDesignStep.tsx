@@ -11,7 +11,7 @@ import { useSeisBrace } from '../../context/SeisBraceContext';
 import { useSeisBraceWizard } from '../../context/SeisBraceWizardContext';
 import { WizardFooter } from '../../components/WizardFooter';
 import { PageDescription } from '../../../shell/PageDescription';
-import { App, DatePicker, Form, Input, Select, Space, Typography, theme } from '../../../ui/antd';
+import { App, DatePicker, Flex, Form, Input, Select, Space, Typography, theme } from '../../../ui/antd';
 
 export function SeismicDesignStep() {
   const { token } = theme.useToken();
@@ -66,10 +66,12 @@ export function SeismicDesignStep() {
     <Space orientation="vertical" size={token.marginLG} style={{ width: '100%' }}>
       <div>
         <Typography.Title level={4} style={{ margin: 0 }}>
-          Seismic Design Setup
+          1. Seismic Design Setup
         </Typography.Title>
         <PageDescription>
-          Name the design and set the governing code, units, and load basis.
+          New and Improved Seis Brace® Seismic Software with Anvil &amp; AFCON Products. Compliant with NFPA
+          13-2022 bracing requirements. For questions, please contact your local RSFC representative or call
+          844-692-6845.
         </PageDescription>
       </div>
 
@@ -94,25 +96,47 @@ export function SeismicDesignStep() {
           if ('loadType' in changed) patchDraft({ loadType: changed.loadType });
           if ('notes' in changed) patchDraft({ notes: changed.notes });
         }}
-        style={{ maxWidth: 640 }}
+        style={{ maxWidth: 480 }}
       >
-        <Form.Item name="name" label="Seismic Design Name" rules={[{ required: true, message: 'Enter a design name' }]}>
-          <Input placeholder="e.g. Level 2 Mechanical — Fire Protection" maxLength={120} />
+        <Form.Item
+          name="name"
+          label="Seismic Design Name"
+          rules={[
+            { required: true, whitespace: true, message: 'Please enter a name' },
+            { max: 256, message: 'Name must be less than 256 characters' },
+          ]}
+        >
+          <Input placeholder="Enter design name" />
         </Form.Item>
-        <Form.Item name="projectDate" label="Project Date">
-          <DatePicker style={{ width: '100%' }} />
+        <Form.Item
+          name="projectDate"
+          label="Project Date"
+          rules={[{ required: true, message: 'Please select a project date' }]}
+        >
+          <DatePicker placeholder="Select project date" allowClear={false} style={{ width: 208 }} />
         </Form.Item>
-        <Form.Item name="codeRequirements" label="Code Requirements" rules={[{ required: true, message: 'Select a code' }]}>
-          <Select options={CODE_REQUIREMENT_OPTIONS} />
+        <Form.Item
+          name="codeRequirements"
+          label="Code Requirements"
+          rules={[{ required: true, message: 'Please select code requirements' }]}
+        >
+          <Select options={CODE_REQUIREMENT_OPTIONS} placeholder="Select code requirements" style={{ width: 208 }} />
         </Form.Item>
-        <Form.Item name="unit" label="Unit" rules={[{ required: true }]}>
-          <Select options={UNIT_OPTIONS} />
-        </Form.Item>
-        <Form.Item name="loadType" label="Pick UL or FM loads" rules={[{ required: true }]}>
-          <Select options={LOAD_TYPE_OPTIONS} />
-        </Form.Item>
+        <Flex gap={token.marginLG} wrap="wrap">
+          <Form.Item name="unit" label="Unit" rules={[{ required: true, message: 'Please select unit' }]} style={{ flex: '1 1 200px' }}>
+            <Select options={UNIT_OPTIONS} placeholder="Select unit" />
+          </Form.Item>
+          <Form.Item
+            name="loadType"
+            label="Pick UL or FM loads"
+            rules={[{ required: true, message: 'Please select load type' }]}
+            style={{ flex: '1 1 160px' }}
+          >
+            <Select options={LOAD_TYPE_OPTIONS} placeholder="Select load type" />
+          </Form.Item>
+        </Flex>
         <Form.Item name="notes" label="Notes">
-          <Input.TextArea rows={3} maxLength={500} />
+          <Input.TextArea autoSize={{ minRows: 4, maxRows: 8 }} maxLength={20480} placeholder="Enter notes (optional)" />
         </Form.Item>
       </Form>
 

@@ -20,10 +20,10 @@ export function FileListSection({ title, files, onDownload, onDelete }: Props) {
 
   const confirmDelete = (file: SeisBraceFile) => {
     modal.confirm({
-      title: 'Remove file',
-      okText: 'Remove',
+      title: 'Delete file?',
+      okText: 'Delete',
       okButtonProps: { danger: true },
-      content: `Remove "${file.filename}" from this project?`,
+      content: `Are you sure you want to delete "${file.filename}"?`,
       onOk: () => onDelete?.(file),
     });
   };
@@ -57,7 +57,7 @@ export function FileListSection({ title, files, onDownload, onDelete }: Props) {
                     type="link"
                     danger
                     icon={<DeleteOutlined />}
-                    aria-label="Remove file"
+                    aria-label="Delete file"
                     onClick={() => confirmDelete(file)}
                   />
                 ) : null}

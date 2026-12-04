@@ -14,9 +14,9 @@ import {
 } from '../data/seisbraceMockData';
 import type { Brace, SeisBraceFile, SeismicDesign } from '../types';
 
-const DESIGNS_KEY = 'hydra-seisbrace-designs';
-const BRACES_KEY = 'hydra-seisbrace-braces';
-const FILES_KEY = 'hydra-seisbrace-files';
+const DESIGNS_KEY = 'hydra-seisbrace-designs-v3';
+const BRACES_KEY = 'hydra-seisbrace-braces-v3';
+const FILES_KEY = 'hydra-seisbrace-files-v3';
 
 /* ------------------------------------------------------------------ */
 /* Generic sessionStorage-backed external store                        */
@@ -94,8 +94,11 @@ type SeisBraceContextValue = {
   deleteBraces: (ids: string[]) => void;
   copyBrace: (id: string, targetDesignId?: string) => string | undefined;
   moveBrace: (seismicDesignId: string, braceId: string, direction: 'up' | 'down') => void;
+  /** Drag and drop: puts `braceId` where `targetBraceId` is now. */
+  reorderBrace: (seismicDesignId: string, braceId: string, targetBraceId: string) => void;
 
-  addFile: (projectId: string, filename: string) => void;
+  /** Adds a file to the project. `title` defaults to the file name; `kind` defaults to a user upload. */
+  addFile: (projectId: string, filename: string, options?: { title?: string; kind?: SeisBraceFile['kind'] }) => void;
   deleteFile: (id: string) => void;
 };
 
@@ -257,6 +260,25 @@ export function SeisBraceProvider({ children }: { children: ReactNode }) {
     return newId;
   }, []);
 
+  const reorderBrace = useCallback(
+    (seismicDesignId: string, braceId: string, targetBraceId: string) => {
+      if (braceId === targetBraceId) return;
+      bracesStore.set((prev) => {
+        const scoped = prev
+          .filter((b) => b.seismicDesignId === seismicDesignId)
+          .sort((a, b) => a.order - b.order);
+        const from = scoped.findIndex((b) => b.id === braceId);
+        const to = scoped.findIndex((b) => b.id === targetBraceId);
+        if (from < 0 || to < 0) return prev;
+        const [moved] = scoped.splice(from, 1);
+        scoped.splice(to, 0, moved);
+        const orderById = new Map(scoped.map((b, i) => [b.id, i]));
+        return prev.map((b) => (orderById.has(b.id) ? { ...b, order: orderById.get(b.id) as number } : b));
+      });
+    },
+    [],
+  );
+
   const moveBrace = useCallback(
     (seismicDesignId: string, braceId: string, direction: 'up' | 'down') => {
       bracesStore.set((prev) => {
@@ -277,13 +299,22 @@ export function SeisBraceProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const addFile = useCallback((projectId: string, filename: string) => {
-    const id = `file-${Date.now()}`;
-    filesStore.set((prev) => [
-      ...prev,
-      { id, projectId, title: filename.replace(/\.[^.]+$/, ''), filename, kind: 'user' },
-    ]);
-  }, []);
+  const addFile = useCallback(
+    (projectId: string, filename: string, options?: { title?: string; kind?: SeisBraceFile['kind'] }) => {
+      const id = `file-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      filesStore.set((prev) => [
+        ...prev,
+        {
+          id,
+          projectId,
+          title: options?.title ?? filename.replace(/\.[^.]+$/, ''),
+          filename,
+          kind: options?.kind ?? 'user',
+        },
+      ]);
+    },
+    [],
+  );
 
   const deleteFile = useCallback((id: string) => {
     filesStore.set((prev) => prev.filter((f) => f.id !== id));
@@ -306,6 +337,7 @@ export function SeisBraceProvider({ children }: { children: ReactNode }) {
       deleteBraces,
       copyBrace,
       moveBrace,
+      reorderBrace,
       addFile,
       deleteFile,
     }),
@@ -325,6 +357,7 @@ export function SeisBraceProvider({ children }: { children: ReactNode }) {
       deleteBraces,
       copyBrace,
       moveBrace,
+      reorderBrace,
       addFile,
       deleteFile,
     ],

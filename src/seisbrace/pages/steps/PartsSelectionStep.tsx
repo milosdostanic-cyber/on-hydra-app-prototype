@@ -1,4 +1,4 @@
-import { CheckCircleFilled } from '@ant-design/icons';
+import type React from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { PIPE_ATTACHMENTS, STRUCTURAL_ATTACHMENTS, SWIVEL_TYPES } from '../../data/partsCatalog';
@@ -6,11 +6,11 @@ import { useSeisBrace } from '../../context/SeisBraceContext';
 import { useSeisBraceWizard } from '../../context/SeisBraceWizardContext';
 import { WizardFooter } from '../../components/WizardFooter';
 import { PageDescription } from '../../../shell/PageDescription';
+import { PartOptionCard } from '../../components/PartOptionCard';
 import { draftToBraceFields } from '../../utils/draft';
 import {
   App,
   Card,
-  Flex,
   Radio,
   Space,
   Table,
@@ -19,7 +19,6 @@ import {
   type TableColumnsType,
 } from '../../../ui/antd';
 import type { PipeAttachment, StructuralAttachment, SwivelType } from '../../types';
-import { hydraBaseStrong, hydraTextStyleToReactCss } from '../../../theme/hydraTypography';
 
 export function PartsSelectionStep() {
   const { token } = theme.useToken();
@@ -28,46 +27,11 @@ export function PartsSelectionStep() {
   const { updateBrace } = useSeisBrace();
   const { draft, patchDraft, goToStep } = useSeisBraceWizard();
 
-  const selectableCard = (
-    selected: boolean,
-    onSelect: () => void,
-    title: string,
-    lines: string[],
-  ) => (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={onSelect}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') onSelect();
-      }}
-      style={{
-        position: 'relative',
-        cursor: 'pointer',
-        flex: '1 1 200px',
-        minWidth: 200,
-        padding: token.padding,
-        borderRadius: token.borderRadiusLG,
-        border: `${token.lineWidth}px ${token.lineType} ${selected ? token.colorPrimary : token.colorBorder}`,
-        background: selected ? token.colorPrimaryBg : token.colorBgContainer,
-        boxShadow: selected ? token.boxShadowTertiary : 'none',
-      }}
-    >
-      {selected ? (
-        <CheckCircleFilled
-          style={{ position: 'absolute', top: token.paddingXS, right: token.paddingXS, color: token.colorPrimary }}
-        />
-      ) : null}
-      <Typography.Text style={{ ...hydraTextStyleToReactCss(hydraBaseStrong), display: 'block' }}>
-        {title}
-      </Typography.Text>
-      {lines.map((line) => (
-        <Typography.Text key={line} type="secondary" style={{ display: 'block' }}>
-          {line}
-        </Typography.Text>
-      ))}
-    </div>
-  );
+  const cardGrid: React.CSSProperties = {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+    gap: token.marginSM,
+  };
 
   const structuralColumns: TableColumnsType<StructuralAttachment> = [
     {
@@ -109,27 +73,31 @@ export function PartsSelectionStep() {
     <Space orientation="vertical" size={token.marginLG} style={{ width: '100%' }}>
       <div>
         <Typography.Title level={4} style={{ margin: 0 }}>
-          Parts Selection
+          5. Select Parts
         </Typography.Title>
         <PageDescription>
           Select the swivel fitting, structural attachment, and pipe attachment for this brace.
         </PageDescription>
       </div>
 
-      <Card size="small" title="Sway Brace Structural Fitting (Swivel)">
-        <Flex gap={token.marginSM} wrap="wrap">
-          {SWIVEL_TYPES.map((swivel: SwivelType) =>
-            selectableCard(
-              draft.swivelTypeId === swivel.id,
-              () => patchDraft({ swivelTypeId: swivel.id }),
-              `${swivel.figureNumber} — ${swivel.name}`,
-              [
-                `Listed load: ${swivel.listedLoadRating.toLocaleString()} lbf`,
-                `Adjusted load: ${swivel.adjustedLoadRating.toLocaleString()} lbf`,
-              ],
-            ),
-          )}
-        </Flex>
+      <Card size="small" title="Sway Brace Structural Fitting (aka Swivel)">
+        <div role="radiogroup" aria-label="Sway Brace Structural Fitting" style={cardGrid}>
+          {SWIVEL_TYPES.map((swivel: SwivelType) => (
+            <PartOptionCard
+              key={swivel.id}
+              figure={swivel.figureNumber}
+              image={swivel.image}
+              details={[
+                { label: 'Listed Load Rating', value: `${swivel.listedLoadRating.toLocaleString()} lbf` },
+                { label: 'Adjusted Load Rating', value: `${swivel.adjustedLoadRating.toLocaleString()} lbf` },
+              ]}
+              selected={draft.swivelTypeId === swivel.id}
+              disabled={swivel.disabled}
+              disabledReason="Not available with current configuration"
+              onSelect={() => patchDraft({ swivelTypeId: swivel.id })}
+            />
+          ))}
+        </div>
       </Card>
 
       <Card size="small" title="Structural Attachments">
@@ -147,17 +115,22 @@ export function PartsSelectionStep() {
         />
       </Card>
 
-      <Card size="small" title="Sway Brace Fitting (Pipe Attachment)">
-        <Flex gap={token.marginSM} wrap="wrap">
-          {PIPE_ATTACHMENTS.map((pipe: PipeAttachment) =>
-            selectableCard(
-              draft.pipeAttachmentId === pipe.id,
-              () => patchDraft({ pipeAttachmentId: pipe.id }),
-              `${pipe.figureNumber} — ${pipe.name}`,
-              [`Size: ${pipe.size}`, `Capacity: ${pipe.capacity.toLocaleString()} lbf`],
-            ),
-          )}
-        </Flex>
+      <Card size="small" title="Sway Brace Fitting">
+        <div role="radiogroup" aria-label="Sway Brace Fitting" style={cardGrid}>
+          {PIPE_ATTACHMENTS.map((pipe: PipeAttachment) => (
+            <PartOptionCard
+              key={pipe.id}
+              figure={pipe.figureNumber}
+              image={pipe.image}
+              details={[
+                { label: 'Attachment Size', value: pipe.size },
+                { label: 'Attachment Capacity', value: `${pipe.capacity.toLocaleString()} lbf` },
+              ]}
+              selected={draft.pipeAttachmentId === pipe.id}
+              onSelect={() => patchDraft({ pipeAttachmentId: pipe.id })}
+            />
+          ))}
+        </div>
       </Card>
 
       <WizardFooter

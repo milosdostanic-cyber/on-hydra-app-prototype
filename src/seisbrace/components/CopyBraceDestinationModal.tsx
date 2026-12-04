@@ -97,7 +97,7 @@ export function CopyBraceDestinationModal({
       okButtonProps={{ disabled: !canSubmit }}
       onOk={handleOk}
       onCancel={onCancel}
-      destroyOnClose
+      destroyOnHidden
       width={560}
     >
       <Flex vertical gap={token.margin} style={{ width: '100%' }}>

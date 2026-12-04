@@ -1,11 +1,13 @@
 import { useNavigate } from 'react-router-dom';
 
 import {
-  BRACE_ANGLE_OPTIONS,
+  BRACE_ANGLE_MAX_OPTIONS,
+  BRACE_ANGLE_MIN_OPTIONS,
   BRACE_MEMBER_OPTIONS,
   FASTENER_ORIENTATION_OPTIONS,
   FASTENER_OPTIONS,
   FASTENER_SIZE_OPTIONS,
+  LR_MAX_OPTIONS,
   STRUCTURE_OPTIONS,
   SUBSTRATE_OPTIONS,
 } from '../../constants/options';
@@ -20,7 +22,6 @@ import {
   Col,
   Descriptions,
   Input,
-  InputNumber,
   Row,
   Select,
   Space,
@@ -68,7 +69,7 @@ export function StructureAndSwayBraceStep() {
     <Space orientation="vertical" size={token.marginLG} style={{ width: '100%' }}>
       <div>
         <Typography.Title level={4} style={{ margin: 0 }}>
-          Structure &amp; Sway Brace
+          4. Define Structure and Sway Brace Orientation
         </Typography.Title>
         <PageDescription>
           Define the supporting structure, the fastener, and the brace member.
@@ -158,7 +159,7 @@ export function StructureAndSwayBraceStep() {
             <Field label="Brace Angle Min:">
               <Select
                 value={draft.braceAngleMin}
-                options={BRACE_ANGLE_OPTIONS}
+                options={BRACE_ANGLE_MIN_OPTIONS}
                 style={{ width: '100%' }}
                 onChange={(v) => patchDraft({ braceAngleMin: v })}
               />
@@ -168,7 +169,7 @@ export function StructureAndSwayBraceStep() {
             <Field label="Brace Angle Max:">
               <Select
                 value={draft.braceAngleMax}
-                options={BRACE_ANGLE_OPTIONS}
+                options={BRACE_ANGLE_MAX_OPTIONS}
                 style={{ width: '100%' }}
                 onChange={(v) => patchDraft({ braceAngleMax: v })}
               />
@@ -176,11 +177,11 @@ export function StructureAndSwayBraceStep() {
           </Col>
           <Col xs={12} sm={6}>
             <Field label="L/R max:">
-              <InputNumber
+              <Select
                 value={draft.lrMax}
-                min={0}
+                options={LR_MAX_OPTIONS}
                 style={{ width: '100%' }}
-                onChange={(v) => patchDraft({ lrMax: v ?? 0 })}
+                onChange={(v) => patchDraft({ lrMax: v })}
               />
             </Field>
           </Col>

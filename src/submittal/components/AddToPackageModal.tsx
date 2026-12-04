@@ -58,7 +58,7 @@ export function AddToPackageModal({
       okButtonProps={{ disabled: !fields.canSubmit }}
       onOk={handleOk}
       onCancel={onCancel}
-      destroyOnClose
+      destroyOnHidden
     >
       <Space orientation="vertical" size={token.marginLG} style={{ width: '100%' }}>
         {part && (

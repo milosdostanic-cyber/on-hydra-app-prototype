@@ -1,6 +1,12 @@
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { CODE_REQUIREMENT_TO_METHODS, CP_METHOD_LABELS } from '../../constants/options';
+import {
+  CANADIAN_CP_METHODS,
+  CODE_REQUIREMENT_TO_METHODS,
+  CP_METHOD_EXTRAS,
+  CP_METHOD_LABELS,
+} from '../../constants/options';
 import { computeCp } from '../../constants/wizardSteps';
 import { useSeisBrace } from '../../context/SeisBraceContext';
 import { useSeisBraceWizard } from '../../context/SeisBraceWizardContext';
@@ -22,6 +28,7 @@ import {
   theme,
 } from '../../../ui/antd';
 import type { CpMethod } from '../../types';
+import { hydraBaseStrong, hydraTextStyleToReactCss } from '../../../theme/hydraTypography';
 
 export function SeismicCoefficientStep() {
   const { token } = theme.useToken();
@@ -31,7 +38,29 @@ export function SeismicCoefficientStep() {
   const { draft, patchDraft, markStepReached, goToStep } = useSeisBraceWizard();
   const [form] = Form.useForm();
 
-  const methods = CODE_REQUIREMENT_TO_METHODS[draft.codeRequirement] ?? ['A', 'B', 'C'];
+  const methods = CODE_REQUIREMENT_TO_METHODS[draft.codeRequirement] ?? ['F', 'E', 'C', 'I'];
+  const usMethods = methods.filter((m) => !CANADIAN_CP_METHODS.includes(m));
+  const canadianMethods = methods.filter((m) => CANADIAN_CP_METHODS.includes(m));
+  const isCanadian = CANADIAN_CP_METHODS.includes(draft.cpMethod);
+
+  // Methods depend on the design's code. A brace whose method is not offered for that code (seed
+  // data, or a changed code) starts on the first method that is.
+  useEffect(() => {
+    if (!methods.includes(draft.cpMethod)) {
+      patchDraft({ cpMethod: methods[0], cpValue: computeCp(methods[0], draft.cpInputs) });
+    }
+    // Run when the code changes, not on every input.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.codeRequirement]);
+
+  const methodRadio = (m: CpMethod) => (
+    <Radio key={m} value={m}>
+      <Space orientation="vertical" size={0}>
+        <Typography.Text>{CP_METHOD_LABELS[m]}</Typography.Text>
+        {CP_METHOD_EXTRAS[m] ? <Typography.Text type="secondary">{CP_METHOD_EXTRAS[m]}</Typography.Text> : null}
+      </Space>
+    </Radio>
+  );
 
   const handleMethodChange = (method: CpMethod) => {
     const cpValue = computeCp(method, draft.cpInputs);
@@ -80,10 +109,11 @@ export function SeismicCoefficientStep() {
     <Space orientation="vertical" size={token.marginLG} style={{ width: '100%' }}>
       <div>
         <Typography.Title level={4} style={{ margin: 0 }}>
-          Seismic Coefficient
+          2. Seismic Coefficient (C<sub>p</sub>) Calculation
         </Typography.Title>
         <PageDescription>
-          Enter the brace information and choose how the seismic coefficient (Cp) is calculated.
+          Name your brace, enter a drawing reference and choose a method below for finding the Seismic
+          Coefficient for your project.
         </PageDescription>
       </div>
 
@@ -99,42 +129,50 @@ export function SeismicCoefficientStep() {
         }}
         style={{ maxWidth: 720 }}
       >
-        <Card size="small" title="Brace information" style={{ marginBottom: token.marginLG }}>
+        <Card size="small" title="Brace Information" style={{ marginBottom: token.marginLG }}>
           <Row gutter={token.marginMD}>
             <Col xs={24} sm={12}>
-              <Form.Item name="name" label="Brace Name" rules={[{ required: true, message: 'Enter a brace name' }]}>
-                <Input placeholder="e.g. B-101" maxLength={60} />
+              <Form.Item name="name" label="Brace Name" rules={[{ required: true, message: 'Brace name is required' }]}>
+                <Input placeholder="Enter brace name" maxLength={256} />
               </Form.Item>
             </Col>
             <Col xs={24} sm={12}>
               <Form.Item name="drawingRef" label="Drawing Reference">
-                <Input placeholder="e.g. FP-201" maxLength={60} />
+                <Input placeholder="Enter drawing reference" maxLength={256} />
               </Form.Item>
             </Col>
             <Col xs={24} sm={12}>
-              <Form.Item name="quantity" label="Quantity (for Bill of Materials)">
-                <InputNumber min={1} style={{ width: '100%' }} />
+              <Form.Item
+                name="quantity"
+                label="Quantity"
+                extra="for Bill of Materials"
+                rules={[{ type: 'number', min: 0, message: 'Quantity cannot be negative' }]}
+              >
+                <InputNumber controls={false} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
           </Row>
         </Card>
 
-        <Card size="small" title="Seismic Coefficient (Cp) Calculation">
+        <Card
+          size="small"
+          title={
+            <>
+              Seismic Coefficient (C<sub>p</sub>) Calculation
+            </>
+          }
+        >
           <Space orientation="vertical" size={token.margin} style={{ width: '100%' }}>
             <div>
-              <Typography.Text type="secondary" style={{ display: 'block', marginBottom: token.marginXS }}>
-                Method
-              </Typography.Text>
               <Radio.Group
                 value={draft.cpMethod}
                 onChange={(e) => handleMethodChange(e.target.value as CpMethod)}
               >
-                <Space orientation="vertical" size={token.marginXXS}>
-                  {methods.map((m) => (
-                    <Radio key={m} value={m}>
-                      {CP_METHOD_LABELS[m]}
-                    </Radio>
-                  ))}
+                <Space orientation="vertical" size={token.marginSM}>
+                  <Typography.Text style={hydraTextStyleToReactCss(hydraBaseStrong)}>US Methods</Typography.Text>
+                  {usMethods.map(methodRadio)}
+                  {canadianMethods.length > 0 ? <Typography.Text style={hydraTextStyleToReactCss(hydraBaseStrong)}>Canadian Methods</Typography.Text> : null}
+                  {canadianMethods.map(methodRadio)}
                 </Space>
               </Radio.Group>
             </div>
@@ -147,9 +185,17 @@ export function SeismicCoefficientStep() {
               styles={{ body: { padding: token.paddingSM } }}
             >
               <Space align="baseline" size={token.marginXS}>
-                <Typography.Text type="secondary">Calculated Cp:</Typography.Text>
                 <Typography.Title level={4} style={{ margin: 0 }}>
-                  {draft.cpValue || '-'}
+                  {isCanadian ? (
+                    <>
+                      V<sub>p</sub>
+                    </>
+                  ) : (
+                    <>
+                      C<sub>p</sub>
+                    </>
+                  )}{' '}
+                  = {draft.cpValue || '-'}
                 </Typography.Title>
               </Space>
             </Card>

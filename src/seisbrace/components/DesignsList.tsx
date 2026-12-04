@@ -22,8 +22,8 @@ type Props = {
 
 /**
  * Left-rail list of seismic designs (ZIP `DesignsList`). Row actions stay inside the panel and
- * reveal on hover (Phase 5h-A); selected row gets a primary left accent. Creation is owned by the
- * header "New design" CTA (single create affordance — no duplicate footer button).
+ * reveal on hover (Phase 5h-A); selected row gets a primary left accent. "New Design" sits in the
+ * footer under the list, as in the real app (the landing page renders it).
  */
 export function DesignsList({ designs, selectedId, onSelect, onEdit, onCopy, onDelete }: Props) {
   const { token } = theme.useToken();
@@ -32,10 +32,10 @@ export function DesignsList({ designs, selectedId, onSelect, onEdit, onCopy, onD
 
   const confirmDelete = (design: SeismicDesign) => {
     modal.confirm({
-      title: 'Delete seismic design',
+      title: 'Delete seismic design?',
       okText: 'Delete',
       okButtonProps: { danger: true },
-      content: `Delete "${design.displayName}" and its brace configurations? This cannot be undone in the prototype.`,
+      content: 'Are you sure you want to delete this seismic design? This action cannot be undone.',
       onOk: () => onDelete(design),
     });
   };

@@ -9,12 +9,14 @@ import {
 
 import { SUBMITTAL_PACKAGES_SEED } from '../submittal/data/submittalPackagesMockData';
 import type {
+  SeisBraceSubmittalPartInput,
   SubmittalCartItem,
   SubmittalPackage,
   SubmittalPackagePart,
 } from '../submittal/types';
 
-const STORAGE_KEY = 'hydra-submittal-packages';
+// v2: new seed data (real-app look, SeisBrace-linked package). Old sessions start fresh.
+const STORAGE_KEY = 'hydra-submittal-packages-v3';
 const CART_STORAGE_KEY = 'hydra-submittal-package-cart';
 
 /* ------------------------------------------------------------------ */
@@ -123,6 +125,16 @@ function getCartServerSnapshot(): SubmittalCartItem[] {
 
 type AddPartInput = Omit<SubmittalPackagePart, 'id'> & { id?: string };
 
+export type SeisBraceSyncInput = {
+  projectId: string;
+  seismicDesignId: string;
+  designName: string;
+  parts: SeisBraceSubmittalPartInput[];
+  signature: string;
+};
+
+export type SeisBraceSyncResult = { packageId: string; created: boolean; partCount: number };
+
 type SubmittalPackagesContextValue = {
   packagesForProject: (projectId: string) => SubmittalPackage[];
   packageCountForProject: (projectId: string) => number;
@@ -133,6 +145,15 @@ type SubmittalPackagesContextValue = {
   removePartFromPackage: (packageId: string, partRowId: string) => void;
   /** Move a part one slot up or down within its package. */
   movePart: (packageId: string, partRowId: string, direction: 'up' | 'down') => void;
+  /** Drag and drop: puts `partRowId` where `targetRowId` is now. */
+  reorderPart: (packageId: string, partRowId: string, targetRowId: string) => void;
+  /** Linked package for a SeisBrace design, if one was sent before. */
+  packageForSeisBraceDesign: (seismicDesignId: string | undefined) => SubmittalPackage | undefined;
+  /**
+   * Send a SeisBrace design to Submittal Manager: creates one linked package per design, or
+   * replaces the SeisBrace rows of the existing one. Rows added by hand from search stay.
+   */
+  syncSeisBracePackage: (input: SeisBraceSyncInput) => SeisBraceSyncResult;
   // Session cart (parts queued during a part-search session)
   cartItems: SubmittalCartItem[];
   cartCount: number;
@@ -156,9 +177,9 @@ export function SubmittalPackagesProvider({ children }: { children: ReactNode })
 
   const packagesForProject = useCallback(
     (projectId: string) =>
-      packages
-        .filter((p) => p.projectId === projectId)
-        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()),
+      // Keep list order (newest created first), like the real app. Sorting by `updatedAt` made
+      // cards jump while the user reordered or removed parts.
+      packages.filter((p) => p.projectId === projectId),
     [packages],
   );
 
@@ -230,6 +251,77 @@ export function SubmittalPackagesProvider({ children }: { children: ReactNode })
     [],
   );
 
+  const reorderPart = useCallback((packageId: string, partRowId: string, targetRowId: string) => {
+    setPackages((prev) =>
+      prev.map((p) => {
+        if (p.id !== packageId || partRowId === targetRowId) return p;
+        const from = p.parts.findIndex((r) => r.id === partRowId);
+        const to = p.parts.findIndex((r) => r.id === targetRowId);
+        if (from < 0 || to < 0) return p;
+        const reordered = [...p.parts];
+        const [moved] = reordered.splice(from, 1);
+        reordered.splice(to, 0, moved);
+        return touch({ ...p, parts: reordered });
+      }),
+    );
+  }, []);
+
+  const packageForSeisBraceDesign = useCallback(
+    (seismicDesignId: string | undefined) =>
+      seismicDesignId
+        ? packages.find((p) => p.source?.seismicDesignId === seismicDesignId)
+        : undefined,
+    [packages],
+  );
+
+  const syncSeisBracePackage = useCallback((input: SeisBraceSyncInput): SeisBraceSyncResult => {
+    const now = new Date().toISOString();
+    const existing = getPackagesSnapshot().find(
+      (p) => p.source?.seismicDesignId === input.seismicDesignId,
+    );
+    const packageId = existing?.id ?? `pkg-sb-${Date.now()}`;
+    const seisRows: SubmittalPackagePart[] = input.parts.map((part) => ({
+      id: `pp-${packageId}-${part.partKey}`,
+      partKey: part.partKey,
+      displayName: part.displayName,
+      figureNumber: part.figureNumber,
+      qty: part.qty,
+      fromSeisBrace: true,
+    }));
+    const source = {
+      kind: 'seisbrace' as const,
+      seismicDesignId: input.seismicDesignId,
+      designName: input.designName,
+      syncedAt: now,
+      signature: input.signature,
+    };
+    if (existing) {
+      setPackages((prev) =>
+        prev.map((p) =>
+          p.id === existing.id
+            ? {
+                ...p,
+                updatedAt: now,
+                source,
+                parts: [...seisRows, ...p.parts.filter((r) => !r.fromSeisBrace)],
+              }
+            : p,
+        ),
+      );
+    } else {
+      const next: SubmittalPackage = {
+        id: packageId,
+        projectId: input.projectId,
+        name: `SeisBrace – ${input.designName}`,
+        updatedAt: now,
+        parts: seisRows,
+        source,
+      };
+      setPackages((prev) => [next, ...prev]);
+    }
+    return { packageId, created: !existing, partCount: seisRows.length };
+  }, []);
+
   const addCartItem = useCallback((item: SubmittalCartItem) => {
     setCart((prev) => [...prev, item]);
   }, []);
@@ -248,6 +340,9 @@ export function SubmittalPackagesProvider({ children }: { children: ReactNode })
       addPartToPackage,
       removePartFromPackage,
       movePart,
+      reorderPart,
+      packageForSeisBraceDesign,
+      syncSeisBracePackage,
       cartItems,
       cartCount: cartItems.length,
       addCartItem,
@@ -262,6 +357,9 @@ export function SubmittalPackagesProvider({ children }: { children: ReactNode })
       addPartToPackage,
       removePartFromPackage,
       movePart,
+      reorderPart,
+      packageForSeisBraceDesign,
+      syncSeisBracePackage,
       cartItems,
       addCartItem,
       clearCart,

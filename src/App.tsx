@@ -20,6 +20,7 @@ import { SubcategoryHubPage } from './shell/content/SubcategoryHubPage';
 import { HomeHubPage } from './shell/HomeHubPage';
 import { ProjectWorkspaceLayout } from './shell/ProjectWorkspaceLayout';
 import { SubmittalPackagesPage } from './submittal/SubmittalPackagesPage';
+import { SeisBraceProvider } from './seisbrace/context/SeisBraceContext';
 
 /** Legacy catalog results route → unified search, preserving the query string. */
 function CatalogResultsRedirect() {
@@ -118,7 +119,15 @@ export function App() {
           <Route index element={<Navigate to="content" replace />} />
           <Route path="seis-brace" element={<SeisBraceStubRedirect />} />
           <Route path="sales-brace" element={<SalesBraceLegacyRedirect />} />
-          <Route path="submittal" element={<SubmittalPackagesPage />} />
+          <Route
+            path="submittal"
+            element={
+              /* SeisBrace data is needed to show linked packages (SUBMGR-26 prototype). */
+              <SeisBraceProvider>
+                <SubmittalPackagesPage />
+              </SeisBraceProvider>
+            }
+          />
           <Route path="content" element={<ContentModule />} />
           {/* Deep links only — exact `content` above wins for Content downloads */}
           <Route path="content/*" element={<LegacyContentCatalogDeepLinkRedirect />} />
