@@ -706,6 +706,8 @@ export type CompetitorPartResult = {
   kind: 'competitor-sku';
   part: CompetitorPart;
   equivalents: RsfcEquivalent[];
+  /** Options before filters narrowed `equivalents`. Set only when filters removed some. */
+  totalCount?: number;
 };
 
 export type CrossReferenceFigure = {
@@ -721,6 +723,8 @@ export type FigureMatchResult = {
   source: CrossReferenceFigure;
   targets: CrossReferenceFigure[];
   productType: string;
+  /** RSFC figures before filters narrowed `targets`. Set only when filters removed some. */
+  totalCount?: number;
 };
 
 export type CrossReferenceResult = CompetitorPartResult | FigureMatchResult;
@@ -741,7 +745,10 @@ export function summarizeCrossReferenceResult(result: CrossReferenceResult) {
     identifierLabel,
     identifierValue,
     matchType,
-    countLabel: `${count} ${countNoun}${count === 1 ? '' : 's'}`,
+    // Filters can hide some options of a part: say how many are left of how many.
+    countLabel: result.totalCount && result.totalCount > count
+      ? `${count} of ${result.totalCount} ${countNoun}s`
+      : `${count} ${countNoun}${count === 1 ? '' : 's'}`,
   };
 }
 
@@ -875,24 +882,31 @@ export function filterCrossReferenceResults(
   filters: CrossReferenceFilters,
 ): CrossReferenceResult[] {
   return results.flatMap<CrossReferenceResult>((result) => {
+    // Every filter reads the matched RSFC part (PIM), not the competitor part, whose details may be unknown.
     if (result.kind === 'figure') {
-      return matchesSelection(filters.brands, result.source.brand)
-        && matchesSelection(filters.matchTypes, FIGURE_MATCH)
-        && matchesSelection(filters.productTypes, result.productType)
-        && filters.origins.length === 0
-        && filters.sizes.length === 0
-        ? [result]
-        : [];
+      // Figure matches have no size or origin, so picking either hides them.
+      if (
+        !matchesSelection(filters.matchTypes, FIGURE_MATCH)
+        || !matchesSelection(filters.productTypes, result.productType)
+        || filters.origins.length > 0
+        || filters.sizes.length > 0
+      ) return [];
+      const targets = result.targets.filter((target) => matchesSelection(filters.brands, target.brand));
+      if (!targets.length) return [];
+      return [targets.length < result.targets.length ? { ...result, targets, totalCount: result.targets.length } : result];
     }
 
-    if (!matchesSelection(filters.brands, result.part.brand)) return [];
     const equivalents = result.equivalents.filter((option) =>
       matchesSelection(filters.matchTypes, option.matchType)
+      && matchesSelection(filters.brands, option.brand)
       && matchesSelection(filters.origins, option.origin)
       && matchesSelection(filters.productTypes, option.productType)
       && matchesSelection(filters.sizes, option.size),
     );
-    return equivalents.length ? [{ ...result, equivalents }] : [];
+    if (!equivalents.length) return [];
+    return [equivalents.length < result.equivalents.length
+      ? { ...result, equivalents, totalCount: result.equivalents.length }
+      : result];
   });
 }
 
@@ -906,7 +920,8 @@ export function crossReferenceFacets(results: CrossReferenceResult[]): CrossRefe
   const matchTypes = new Set<string>(equivalents.map((option) => option.matchType));
   if (figures.length) matchTypes.add(FIGURE_MATCH);
   return {
-    brands: unique(results.map((result) => result.kind === 'figure' ? result.source.brand : result.part.brand)),
+    // RSFC brands (PIM "Product Brand"), not the competitor brand.
+    brands: unique([...equivalents.map((option) => option.brand), ...figures.flatMap((result) => result.targets.map((target) => target.brand))]),
     matchTypes: CROSS_REFERENCE_MATCH_TYPES.filter((type) => matchTypes.has(type)),
     origins: unique(equivalents.map((option) => option.origin)),
     productTypes: unique([...equivalents.map((option) => option.productType), ...figures.map((result) => result.productType)]),

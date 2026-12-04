@@ -1,5 +1,4 @@
-import { RightOutlined } from '@ant-design/icons';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type UIEvent } from 'react';
 
 import { PIM_FILTER_LABELS, sizeLabel } from '../data/pimDisplayMapping';
 import {
@@ -8,8 +7,8 @@ import {
   type CrossReferenceFacets,
   type CrossReferenceFilters,
 } from '../data/partCrossReferenceData';
-import { hydraBaseMedium, hydraBaseNormal, hydraTextStyleToReactCss, hydraTitleHeading5 } from '../../theme/hydraTypography';
-import { AppSearchInput, Card, Checkbox, Flex, Popover, Typography, theme } from '../../ui/antd';
+import { hydraBaseNormal, hydraTextStyleToReactCss, hydraTitleHeading5 } from '../../theme/hydraTypography';
+import { Card, Checkbox, Flex, Form, Select, Spin, Typography, theme } from '../../ui/antd';
 
 type Props = {
   value: CrossReferenceFilters;
@@ -18,189 +17,207 @@ type Props = {
   onClear: () => void;
   /** Results if this value were the only one picked in its group. Omit to hide counts (no search yet). */
   countFor?: (key: keyof CrossReferenceFilters, value: string) => number;
-  /**
-   * Height the page fits into. The panel measures itself again whenever it changes: the row it sits in only gets its
-   * final height after the first paint, and a ResizeObserver alone can miss that change (the panel then stays open
-   * and is cut off). Until the page height is known the panel stays hidden, so it never flashes open before compact.
-   */
-  fitHeight?: number;
 };
 
 /** 208 px (controlHeight x 6.5) + 30 px, widened on 17 Nov 2026 so long PIM values fit. */
 const FILTER_PANEL_WIDTH = 238;
-/** Long lists show the first values, a search (sizes) and "Show all". */
-const VISIBLE_VALUES = 6;
+
+/**
+ * Size can have thousands of values in PIM, so it loads a page at a time: search asks the server, and scrolling to
+ * the end of the list asks for the next page. The prototype uses a small page and a short list so the loading shows
+ * with sample data; the real page size is for the API to decide (for example 50).
+ */
+const PAGED_PAGE_SIZE = 6;
+const PAGED_LATENCY_MS = 400;
+const SEARCH_DEBOUNCE_MS = 250;
 
 type GroupDef = {
   key: keyof CrossReferenceFilters;
   label: string;
+  /** Plural noun for the placeholder ("All brands") and the empty search ("No brands match"). */
+  noun: string;
   options: readonly string[];
   format?: (value: string) => string;
-  columns?: 1 | 2;
-  searchLabel?: string;
+  /** Load values a page at a time from the server instead of all at once. */
+  paged?: boolean;
+  caption?: string;
 };
 
-function toggle(values: string[], item: string): string[] {
-  return values.includes(item) ? values.filter((v) => v !== item) : [...values, item];
+/** Stand-in for the facet API: values for the current search, filtered by the typed text, one page at a time. */
+function fetchFacetPage(
+  values: readonly string[],
+  format: (value: string) => string,
+  term: string,
+  offset: number,
+): Promise<{ items: string[]; hasMore: boolean }> {
+  const needle = term.trim().toLowerCase();
+  const matching = needle ? values.filter((value) => format(value).toLowerCase().includes(needle)) : values;
+  return new Promise((resolve) => {
+    window.setTimeout(() => {
+      resolve({
+        items: matching.slice(offset, offset + PAGED_PAGE_SIZE),
+        hasMore: offset + PAGED_PAGE_SIZE < matching.length,
+      });
+    }, PAGED_LATENCY_MS);
+  });
 }
 
-function FilterGroup({
+/** Paged values for one filter. Starts again when the search text or the available values change. */
+function usePagedValues(values: readonly string[], format: (value: string) => string, enabled: boolean) {
+  const [term, setTerm] = useState('');
+  const [items, setItems] = useState<string[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const request = useRef(0);
+
+  const load = useCallback(
+    (offset: number, search: string) => {
+      const id = ++request.current;
+      setLoading(true);
+      void fetchFacetPage(values, format, search, offset).then((page) => {
+        if (id !== request.current) return; // A newer search replaced this one.
+        setItems((previous) => (offset === 0 ? page.items : [...previous, ...page.items]));
+        setHasMore(page.hasMore);
+        setLoading(false);
+      });
+    },
+    [values, format],
+  );
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const timer = window.setTimeout(() => load(0, term), term ? SEARCH_DEBOUNCE_MS : 0);
+    return () => window.clearTimeout(timer);
+  }, [enabled, load, term]);
+
+  const loadMore = () => {
+    if (!loading && hasMore) load(items.length, term);
+  };
+
+  return { term, setTerm, items, hasMore, loading, loadMore };
+}
+
+function FilterSelect({
   group,
   selected,
-  onToggle,
+  onChange,
   countFor,
-  hideTitle = false,
 }: {
   group: GroupDef;
   selected: string[];
-  onToggle: (value: string) => void;
+  onChange: (next: string[]) => void;
   countFor?: Props['countFor'];
-  /** Compact mode: the Collapse header already carries the title. */
-  hideTitle?: boolean;
 }) {
   const { token } = theme.useToken();
-  const [term, setTerm] = useState('');
-  const [showAll, setShowAll] = useState(false);
   const format = group.format ?? ((v: string) => v);
-  const long = group.options.length > VISIBLE_VALUES;
-  const filtered = group.options.filter((option) => format(option).toLowerCase().includes(term.trim().toLowerCase()));
-  const shown = long && !showAll && !term ? filtered.slice(0, VISIBLE_VALUES) : filtered;
+  const paged = usePagedValues(group.options, format, Boolean(group.paged));
+  const values = group.paged ? paged.items : group.options;
   const baseText = hydraTextStyleToReactCss(hydraBaseNormal);
 
+  const options = values.map((option) => {
+    const count = countFor?.(group.key, option);
+    return {
+      value: option,
+      label: format(option),
+      count,
+      // No result with this value: keep it in the list so the list does not jump, but it cannot be picked.
+      disabled: count === 0 && !selected.includes(option),
+    };
+  });
+
+  const onPopupScroll = (event: UIEvent<HTMLDivElement>) => {
+    const list = event.currentTarget;
+    if (list.scrollTop + list.clientHeight >= list.scrollHeight - token.controlHeight / 2) paged.loadMore();
+  };
+
+  const emptyText = group.paged && paged.loading
+    ? <Flex gap={token.marginXS} align="center" style={{ padding: token.paddingXS }}><Spin size="small" />Loading {group.noun}…</Flex>
+    : <Typography.Text type="secondary" style={{ display: 'block', padding: token.paddingXS }}>No {group.noun} match.</Typography.Text>;
+
   return (
-    <Flex vertical gap={token.marginXS} role="group" aria-label={group.label}>
-      {hideTitle ? null : (
-        <Typography.Text style={hydraTextStyleToReactCss(hydraBaseMedium)}>
-          {group.label}
-          {selected.length > 0 ? ` (${selected.length})` : ''}
-        </Typography.Text>
-      )}
-
-      {group.searchLabel && long ? (
-        <AppSearchInput
-          aria-label={group.searchLabel}
-          size="small"
-          allowClear
-          placeholder={group.searchLabel}
-          value={term}
-          onChange={(event) => setTerm(event.target.value)}
-        />
-      ) : null}
-
-      {shown.length > 0 ? (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: `repeat(${group.columns ?? 1}, minmax(0, 1fr))`,
-            rowGap: token.marginXS,
-            columnGap: token.marginSM,
-          }}
-        >
-          {shown.map((option) => {
-            const checked = selected.includes(option);
-            const count = countFor?.(group.key, option);
-            const disabled = count === 0 && !checked;
-            return (
-              <Checkbox
-                key={option}
-                checked={checked}
-                disabled={disabled}
-                onChange={() => onToggle(option)}
-                style={{ minWidth: 0 }}
-                styles={{ label: { flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: token.marginXS } }}
-              >
-                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {format(option)}
+    <Form.Item label={group.label} extra={group.caption} style={{ marginBottom: 0 }}>
+      <Select<string[], (typeof options)[number]>
+        mode="multiple"
+        allowClear
+        aria-label={group.label}
+        placeholder={`All ${group.noun}`}
+        value={selected}
+        onChange={onChange}
+        options={options}
+        maxTagCount="responsive"
+        menuItemSelectedIcon={null}
+        listHeight={group.paged ? token.controlHeight * 5 : undefined}
+        // Tags of paged values that are not loaded right now still need their readable label.
+        labelRender={({ value }) => format(String(value))}
+        showSearch={
+          group.paged
+            ? { searchValue: paged.term, onSearch: paged.setTerm, filterOption: false, autoClearSearchValue: false }
+            : { optionFilterProp: 'label' }
+        }
+        onPopupScroll={group.paged ? onPopupScroll : undefined}
+        notFoundContent={emptyText}
+        popupRender={(menu) => (
+          <>
+            {menu}
+            {group.paged && paged.loading && paged.items.length > 0 ? (
+              <Flex gap={token.marginXS} align="center" style={{ padding: `${token.paddingXS}px ${token.paddingSM}px`, color: token.colorTextSecondary }}>
+                <Spin size="small" />
+                Loading more…
+              </Flex>
+            ) : null}
+          </>
+        )}
+        optionRender={(option) => {
+          const checked = selected.includes(String(option.value));
+          const { count, disabled } = option.data;
+          return (
+            <Flex align="center" gap={token.marginXS} style={{ minWidth: 0 }}>
+              {/* Shows the state only; the option row handles the click and the keyboard. */}
+              <Checkbox checked={checked} disabled={disabled} tabIndex={-1} aria-hidden style={{ pointerEvents: 'none' }} />
+              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={String(option.label)}>
+                {option.label}
+              </span>
+              {count !== undefined ? (
+                <span style={{ ...baseText, color: disabled ? token.colorTextDisabled : token.colorTextTertiary, fontVariantNumeric: 'tabular-nums' }}>
+                  {count}
                 </span>
-                {count !== undefined ? (
-                  <span
-                    style={{
-                      ...baseText,
-                      color: disabled ? token.colorTextDisabled : token.colorTextTertiary,
-                      fontVariantNumeric: 'tabular-nums',
-                    }}
-                  >
-                    {count}
-                  </span>
-                ) : null}
-              </Checkbox>
-            );
-          })}
-        </div>
-      ) : (
-        <Typography.Text type="secondary">No values match.</Typography.Text>
-      )}
-
-      {long && !term ? (
-        <Typography.Link onClick={() => setShowAll((v) => !v)} style={{ alignSelf: 'flex-start' }}>
-          {showAll ? 'Show fewer' : `Show all ${group.options.length}`}
-        </Typography.Link>
-      ) : null}
-    </Flex>
+              ) : null}
+            </Flex>
+          );
+        }}
+      />
+    </Form.Item>
   );
 }
 
-/** Filters use the fields available in the current search. Compact mode keeps the sidebar reachable. */
-export function PartCrossReferenceFilters({ value, facets, onChange, onClear, countFor, fitHeight }: Props) {
+/** Filters read the matched RSFC part from PIM. Each one is a multi-select with a search, so any number of values fits. */
+export function PartCrossReferenceFilters({ value, facets, onChange, onClear, countFor }: Props) {
   const { token } = theme.useToken();
   const active = countActiveFilters(value);
-  const cardRef = useRef<HTMLDivElement>(null);
-  const openHeight = useRef(0);
-  const [compact, setCompact] = useState(false);
-  const [openKey, setOpenKey] = useState<string | undefined>();
 
-  const measure = useCallback(() => {
-    const card = cardRef.current;
-    const parent = card?.parentElement;
-    if (!card || !parent) return;
-    if (!compact) openHeight.current = card.offsetHeight;
-    // The panel sits in a row as tall as the visible page, so it must fit that row.
-    setCompact(openHeight.current > parent.clientHeight);
-  }, [compact]);
-
-  useLayoutEffect(() => {
-    measure();
-    const card = cardRef.current;
-    const parent = card?.parentElement;
-    const observer = new ResizeObserver(measure);
-    if (card) observer.observe(card);
-    if (parent) observer.observe(parent);
-    return () => observer.disconnect();
-  }, [measure]);
-
-  // The page height changed: measure again once the row has its final height.
-  useLayoutEffect(() => {
-    measure();
-  }, [fitHeight, measure]);
-
-  const toggleValue = (key: keyof CrossReferenceFilters) => (option: string) =>
-    onChange({ ...value, [key]: toggle(value[key] as string[], option) });
-
-  const sourceGroups: GroupDef[] = [
-    { key: 'brands', label: 'Brand', options: facets.brands },
-    { key: 'matchTypes', label: 'Match type', options: facets.matchTypes, format: crossReferenceMatchTypeLabel },
-  ];
-  const originGroup: GroupDef = { key: 'origins', label: 'Origin', options: facets.origins };
-  const rsfcGroups: GroupDef[] = [
-    { key: 'productTypes', label: PIM_FILTER_LABELS.productTypes, options: facets.productTypes },
-    { key: 'sizes', label: PIM_FILTER_LABELS.sizes, options: facets.sizes, format: sizeLabel, columns: 2, searchLabel: 'Search sizes' },
-  ];
-  const visibleRsfcGroups = rsfcGroups.filter((group) => group.options.length > 0);
-
-  const renderGroup = (group: GroupDef, hideTitle = false) => (
-    <FilterGroup
-      key={group.key}
-      group={group}
-      selected={value[group.key] as string[]}
-      onToggle={toggleValue(group.key)}
-      countFor={countFor}
-      hideTitle={hideTitle}
-    />
+  const groups = useMemo<GroupDef[]>(
+    () => [
+      { key: 'matchTypes', label: 'Match type', noun: 'match types', options: facets.matchTypes, format: crossReferenceMatchTypeLabel },
+      { key: 'brands', label: PIM_FILTER_LABELS.brands, noun: 'brands', options: facets.brands },
+      { key: 'productTypes', label: PIM_FILTER_LABELS.productTypes, noun: 'product types', options: facets.productTypes },
+      { key: 'origins', label: 'Origin', noun: 'origins', options: facets.origins },
+      {
+        key: 'sizes',
+        label: PIM_FILTER_LABELS.sizes,
+        noun: 'sizes',
+        options: facets.sizes,
+        format: sizeLabel,
+        paged: true,
+        caption: 'Type a size to find it faster.',
+      },
+    ],
+    [facets],
   );
+  // A field with no values in this search is hidden, unless something is still picked in it.
+  const visible = groups.filter((group) => group.options.length > 0 || (value[group.key] as string[]).length > 0);
 
   return (
     <Card
-      ref={cardRef}
       variant="borderless"
       style={{
         width: FILTER_PANEL_WIDTH,
@@ -208,81 +225,33 @@ export function PartCrossReferenceFilters({ value, facets, onChange, onClear, co
         borderRadius: token.borderRadiusLG,
         boxShadow: token.boxShadowTertiary,
         alignSelf: 'flex-start',
-        visibility: fitHeight === undefined ? 'hidden' : 'visible',
       }}
       styles={{ body: { padding: token.paddingMD } }}
     >
       <Flex vertical gap={token.padding} aria-label="Filters" role="region">
-        <Flex justify="space-between" align="center" style={{ minHeight: token.controlHeightSM }}>
-          <Typography.Text style={hydraTextStyleToReactCss(hydraTitleHeading5)}>
-            Filters{active > 0 ? ` (${active})` : ''}
-          </Typography.Text>
-          {active > 0 ? <Typography.Link onClick={onClear}>Clear all</Typography.Link> : null}
+        <Flex vertical gap={token.marginXXS}>
+          <Flex justify="space-between" align="center" style={{ minHeight: token.controlHeightSM }}>
+            <Typography.Text style={hydraTextStyleToReactCss(hydraTitleHeading5)}>
+              Filters{active > 0 ? ` (${active})` : ''}
+            </Typography.Text>
+            {active > 0 ? <Typography.Link onClick={onClear}>Clear all</Typography.Link> : null}
+          </Flex>
+          <Typography.Text type="secondary">Based on the matched RSFC part.</Typography.Text>
         </Flex>
 
-        {sourceGroups.filter((group) => group.options.length > 0).map((group) => renderGroup(group))}
-
-        {(facets.origins.length > 0 || visibleRsfcGroups.length > 0) && (
-          <Flex
-            vertical
-            gap={compact ? token.marginXXS : token.padding}
-            style={{
-              paddingTop: token.padding,
-              borderTop: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}`,
-            }}
-          >
-            <Typography.Text style={hydraTextStyleToReactCss(hydraBaseMedium)}>RSFC part</Typography.Text>
-            {facets.origins.length > 0 && renderGroup(originGroup)}
-            {compact ? (
-              visibleRsfcGroups.map((group) => {
-                const picked = (value[group.key] as string[]).length;
-                return (
-                  <Popover
-                    key={group.key}
-                    trigger="click"
-                    placement="rightTop"
-                    // Always level with its own row. The default overflow adjustment moved the flyout to another row
-                    // when its content changed (for example after a value was checked).
-                    autoAdjustOverflow={false}
-                    arrow={false}
-                    open={openKey === group.key}
-                    onOpenChange={(next) => setOpenKey(next ? group.key : undefined)}
-                    styles={{ container: { width: token.controlHeight * 8, padding: token.paddingSM } }}
-                    content={renderGroup(group, true)}
-                  >
-                    <button
-                      type="button"
-                      aria-haspopup="dialog"
-                      aria-expanded={openKey === group.key}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: token.marginXS,
-                        width: '100%',
-                        height: token.controlHeight,
-                        padding: 0,
-                        border: 0,
-                        background: 'transparent',
-                        cursor: 'pointer',
-                        color: openKey === group.key ? token.colorPrimary : token.colorText,
-                        ...hydraTextStyleToReactCss(hydraBaseMedium),
-                      }}
-                    >
-                      <span>
-                        {group.label}
-                        {picked > 0 ? ` (${picked})` : ''}
-                      </span>
-                      <RightOutlined style={{ fontSize: token.fontSizeSM, color: token.colorTextTertiary }} />
-                    </button>
-                  </Popover>
-                );
-              })
-            ) : (
-              visibleRsfcGroups.map((group) => renderGroup(group))
-            )}
+        <Form layout="vertical" component="div">
+          <Flex vertical gap={token.padding}>
+            {visible.map((group) => (
+              <FilterSelect
+                key={group.key}
+                group={group}
+                selected={value[group.key] as string[]}
+                onChange={(next) => onChange({ ...value, [group.key]: next })}
+                countFor={countFor}
+              />
+            ))}
           </Flex>
-        )}
+        </Form>
       </Flex>
     </Card>
   );

@@ -199,6 +199,9 @@ export function BomPartCrossReferencePage() {
   const visibleRows = results.slice(from, to).map((result) => ({ ...summarizeCrossReferenceResult(result), result }));
   const showResults = phase === 'results' && total > 0;
   const filtersCauseEmpty = candidates.length > 0 && countActiveFilters(filters) > 0;
+  // Figure matches have no size or origin, so picking either hides them. Say so, or they seem to vanish.
+  const figuresHiddenBySizeOrOrigin = (filters.sizes.length > 0 || filters.origins.length > 0)
+    && candidates.some((result) => result.kind === 'figure');
 
   const removeFilter = (key: keyof CrossReferenceFilters, value: string) => {
     changeFilters({ ...filters, [key]: (filters[key] as string[]).filter((v) => v !== value) });
@@ -358,7 +361,6 @@ export function BomPartCrossReferencePage() {
             facets={facets}
             onChange={changeFilters}
             onClear={clearFilters}
-            fitHeight={fitHeight}
             countFor={(key, value) => countForFilterValue(candidates, filters, key, value)}
           />
         )}
@@ -442,6 +444,11 @@ export function BomPartCrossReferencePage() {
                     />
                   ))}
                   <Typography.Link onClick={clearFilters}>Clear all</Typography.Link>
+                  {figuresHiddenBySizeOrOrigin ? (
+                    <Typography.Text type="secondary" style={{ flexBasis: '100%' }}>
+                      Figure matches are hidden: they have no size or origin.
+                    </Typography.Text>
+                  ) : null}
                 </Flex>
               ) : null}
             </Flex>
