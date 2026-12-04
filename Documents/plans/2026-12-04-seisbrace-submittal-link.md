@@ -33,7 +33,7 @@ In SeisBrace, the user picks parts for each brace. When the user makes a report 
    - **Send to Submittal Manager:** new, below those two options. It can run together with a report. It always uses the whole design, and the card says so.
 2. "Send to Submittal Manager" creates one package per design, named "SeisBrace – design name". When the user sends again, the same package is updated and no new one is created.
 3. The package gets the parts of all braces in the design. The quantity per part is the sum of the brace quantities. Braces with no picked parts are left out, and the modal says how many.
-4. In Submittal Manager, the package has a "From SeisBrace" label, the design name, a Qty column and a button that opens the design in SeisBrace.
+4. In Submittal Manager, the package has a blue "From SeisBrace" tag, the design name, a Qty column and a button that opens the design in SeisBrace.
 5. The user does not remove SeisBrace parts in Submittal Manager. The user changes them in the design. Parts added from search stay in the package after an update too.
 6. When the design changes after a send, both sides show it. Submittal Manager offers "Update from SeisBrace" and SeisBrace offers "Update package". The user picks when.
 7. In SeisBrace, below the brace table, the linked package shows with its status and a "View in Submittal Manager" link.
@@ -45,7 +45,7 @@ In SeisBrace, the user picks parts for each brace. When the user makes a report 
 | The action starts in the SeisBrace modal | Ivan proposed a new card in the modal at the weekly on 1 December. On Discord he mentioned "an action that links to Submittal Manager". | Sources. Miloš confirmed on 4 December. |
 | The modal is a list of actions that run together | Matt: the user should not open the modal again for each action. | Matt, 1 December. Miloš confirmed on 4 December. |
 | BOM is not in this prototype | Matt is writing a mini PRD for BOM and export, and that PRD does not exist yet. | Miloš, 4 December |
-| The whole design, not the selected braces | One package per design is easier to keep in sync. | Miloš, 4 December |
+| The whole design, not the selected braces | One package per design is easier to keep in sync. Only a package that follows the whole design can later sync on its own (live sync). With selected braces, the system cannot know if a new brace belongs in the package, so the update must stay manual. | Miloš, 4 December. Kept after Ivan's proposal (see below). |
 | One linked package per design | Sending again does not create duplicates. | Miloš, 4 December |
 | Manual update, not automatic | The user knows when the package changes. Ivan asked how it syncs. | Miloš, 4 December |
 | Qty column in SeisBrace packages | John mentions parts and quantities in SUBMGR-26. | Miloš, 4 December |
@@ -60,6 +60,7 @@ In SeisBrace, the user picks parts for each brace. When the user makes a report 
 
 - Ivan asked whether we do this at all. This needs a decision from Product and the client.
 - The report works with the selected braces, and Submittal Manager works with the whole design. Is that clear to the user?
+- On 4 December, Ivan (Loza) saw the prototype on Discord. He said the flow is good, but it will not be live synced, because the user picks the braces by hand. He suggested we might link only the selected braces. Design keeps the whole design, for three reasons. First, only the whole design can later sync on its own, which answers Ivan's point. Second, the package is the list of parts for the site, so it should hold every brace. A selection is made for one report, for example a revision or part of a floor. Third, one design gives one package with the same content every time. The modal can make the user think the package follows the selection, so the "Send to Submittal Manager" card says "It uses the whole design, not only the selected braces". Product (Matt) decides if this stays.
 - PIM keeps the submittal per product, not per SKU (Q-4 on the DELIVERY page). Should the package show the SKU or only the product?
 
 ## My suggestions (need approval)
@@ -110,7 +111,7 @@ Miloš asked that SeisBrace and Submittal Manager in the prototype look and work
 - The parts table has the columns Part Image, Part Name and Fig Number. Packages from SeisBrace also have Qty. Parts move by drag and drop.
 - At the bottom of the card are icons to download, edit and delete the package.
 - The package modal and the PDF preview use the names from the real app ("Create Package", "Go Back and Review", "Download").
-- Exactly one package is always open. A click on a closed package opens it and closes the one before. An open package stays open. A new package opens on its own.
+- Every package opens and closes on its own from its header. On the first visit the first package is open (or the one from the link). A new package opens on its own.
 - The package card is fully white, and the table runs edge to edge (UX-023, UX-007). Before, the table area had the grey page background and blended into it.
 - The project side panel (Spec, Submittal manager, Content) and the "Back to Home" button are removed. Miloš said we do not need them, and the main menu already has those links.
 - Difference: a part is removed with a "Remove" button and the confirmation "Remove part from package?" (UX-021). The real app says "Delete" there.
@@ -157,7 +158,7 @@ Checked on 4 December: `tsc -b` passes. In the browser at 1440x900, sending crea
 | `src/submittal/components/PackageCreateEditModal.tsx`, `PdfPreviewModal.tsx` | Names and look from the real app. |
 | `src/shell/ProjectWorkspaceLayout.tsx` | The project side panel and "Back to Home" are removed. Only remembering the project stays. |
 | `src/seisbrace/components/BraceTable.tsx`, `src/seisbrace/pages/SeisBraceLandingPage.tsx` | The brace table follows the app pattern: separate columns, edge to edge, sideways scroll below 1200px. |
-| `src/submittal/components/PackageCard.tsx`, `src/submittal/SubmittalPackagesPage.tsx` | Always one open package. White card, table edge to edge. |
+| `src/submittal/components/PackageCard.tsx`, `src/submittal/SubmittalPackagesPage.tsx` | Each package opens and closes on its own, and the first is open on the first visit. White card, table edge to edge. Blue "From SeisBrace" tag. |
 | `src/seisbrace/components/PartOptionCard.tsx`, `src/seisbrace/pages/steps/PartsSelectionStep.tsx`, `src/seisbrace/data/partsCatalog.ts`, `public/assets/seisbrace/parts/` | Part cards based on the Figma SKU Match Card (Horizontal), with an image. Real figures and part images from the real app. Submittal Manager shows the same images for SeisBrace parts. The sessionStorage keys are `-v3`. |
 | `src/seisbrace/types.ts`, `src/seisbrace/context/SeisBraceContext.tsx`, `src/seisbrace/data/seisbraceMockData.ts`, `src/seisbrace/utils/submittalParts.ts`, `src/seisbrace/pages/SeisBraceLandingPage.tsx` | A copied demo brace or design keeps its parts (`seedPartsFromId`, `seedPartPicksFor`). Edit preselects the demo brace's parts in step 5. |
 | `wrangler.jsonc` | `keep_vars: true`, so a deploy keeps the Basic Auth variables set in the Cloudflare dashboard. |

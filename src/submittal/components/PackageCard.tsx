@@ -34,7 +34,7 @@ import {
   type TableColumnsType,
 } from '../../ui/antd';
 import { EmptyStateBlock } from '../../ui/EmptyStateBlock';
-import { HydraTag } from '../../ui/HydraTag';
+import { HydraColorfulTag } from '../../ui/HydraTag';
 import { useRowDragReorder } from '../../ui/useRowDragReorder';
 import type { SubmittalPackage, SubmittalPackagePart } from '../types';
 
@@ -51,10 +51,12 @@ export type PackageSeisBraceLink = {
 
 type Props = {
   pkg: SubmittalPackage;
-  /** Exactly one package is open at a time; the page owns which one. */
+  /** The page owns which packages are open; each one can be opened and closed on its own. */
   open: boolean;
-  /** Open this package (closes the others). */
+  /** Open this package (used when it just got a part). */
   onOpen: (pkg: SubmittalPackage) => void;
+  /** Open or close this package from its header. */
+  onToggle: (pkg: SubmittalPackage) => void;
   onDownload: (pkg: SubmittalPackage) => void;
   onEdit: (pkg: SubmittalPackage) => void;
   onAddPart: (pkg: SubmittalPackage) => void;
@@ -78,11 +80,11 @@ const imageByPartKey = new Map<string, string | undefined>([
 ]);
 
 /**
- * Submittal package card (real app `PackageCard`) in an accordion where one package is always open:
- * a closed card opens from its header, the open card stays open. The footer holds download, edit and
+ * Submittal package card (real app `PackageCard`): every card opens and closes from its header, and
+ * the page opens the first one on the first visit. The footer holds download, edit and
  * delete. Parts reorder by drag. Card and body are white (UX-023), the table runs edge to edge (UX-007).
  */
-export function PackageCard({ pkg, open, onOpen, onDownload, onEdit, onAddPart, seisBrace }: Props) {
+export function PackageCard({ pkg, open, onOpen, onToggle, onDownload, onEdit, onAddPart, seisBrace }: Props) {
   const { token } = theme.useToken();
   const { modal, message } = App.useApp();
   const { entries, activateItemGuidance, markSubProjectViewed } = useActionTrail();
@@ -238,9 +240,7 @@ export function PackageCard({ pkg, open, onOpen, onDownload, onEdit, onAddPart, 
     },
   ];
 
-  const openThis = () => {
-    if (!open) onOpen(pkg);
-  };
+  const toggleThis = () => onToggle(pkg);
   const itemCount = `${pkg.parts.length} item${pkg.parts.length === 1 ? '' : 's'}`;
 
   const footerAction = (title: string, icon: ReactNode, onClick: () => void, danger = false) => (
@@ -261,21 +261,21 @@ export function PackageCard({ pkg, open, onOpen, onDownload, onEdit, onAddPart, 
       ]}
     >
       <Flex
-        role={expanded ? undefined : 'button'}
-        tabIndex={expanded ? undefined : 0}
+        role="button"
+        tabIndex={0}
         aria-expanded={expanded}
-        onClick={openThis}
+        onClick={toggleThis}
         onKeyDown={(e) => {
-          if (!expanded && (e.key === 'Enter' || e.key === ' ')) {
+          if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            openThis();
+            toggleThis();
           }
         }}
         align="center"
         justify="space-between"
         gap={token.marginSM}
         wrap="wrap"
-        style={{ padding: `${token.paddingSM}px ${token.padding}px`, cursor: expanded ? 'default' : 'pointer' }}
+        style={{ padding: `${token.paddingSM}px ${token.padding}px`, cursor: 'pointer' }}
       >
         <Flex align="center" gap={token.marginXS} style={{ minWidth: 0 }}>
           {expanded ? (
@@ -286,7 +286,7 @@ export function PackageCard({ pkg, open, onOpen, onDownload, onEdit, onAddPart, 
           <Typography.Text ellipsis={{ tooltip: pkg.name }} style={hydraTextStyleToReactCss(hydraBaseStrong)}>
             {pkg.name}
           </Typography.Text>
-          {seisBrace ? <HydraTag>From SeisBrace</HydraTag> : null}
+          {seisBrace ? <HydraColorfulTag preset="blue">From SeisBrace</HydraColorfulTag> : null}
         </Flex>
         <Typography.Text type="secondary">
           {itemCount} • {dateTimeFormatter.format(new Date(pkg.updatedAt))}

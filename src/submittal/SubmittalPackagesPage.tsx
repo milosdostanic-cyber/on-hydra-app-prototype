@@ -1,5 +1,5 @@
 import { DoubleRightOutlined, PlusOutlined } from '@ant-design/icons';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { BomPageHeader } from '../bom/layout/BomPageHeader';
@@ -36,13 +36,28 @@ export function SubmittalPackagesPage() {
   // The project in the URL, which can differ from the top-bar project.
   const projectName = projects.find((p) => p.key === projectId)?.name ?? 'this project';
 
-  // One package is always open: the one in `?packageId=`, otherwise the first one.
+  // Every package opens and closes on its own. On the first visit the one in `?packageId=` is open,
+  // otherwise the first one.
   const focusPackageId = searchParams.get('packageId');
-  const [chosenOpenId, setChosenOpenId] = useState<string | null>(focusPackageId);
+  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set());
+  const initialised = useRef(false);
   useEffect(() => {
-    if (focusPackageId) setChosenOpenId(focusPackageId);
+    if (initialised.current || packages.length === 0) return;
+    initialised.current = true;
+    const first = packages.find((p) => p.id === focusPackageId) ?? packages[0];
+    setOpenIds(new Set([first.id]));
+  }, [packages, focusPackageId]);
+  useEffect(() => {
+    if (focusPackageId) setOpenIds((prev) => new Set(prev).add(focusPackageId));
   }, [focusPackageId]);
-  const openPackageId = packages.some((p) => p.id === chosenOpenId) ? chosenOpenId : packages[0]?.id;
+  const openPackage = (id: string) => setOpenIds((prev) => new Set(prev).add(id));
+  const togglePackage = (id: string) =>
+    setOpenIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   /** Live state of the SeisBrace design behind a linked package (SUBMGR-26 prototype). */
   const seisBraceLink = (pkg: SubmittalPackage): PackageSeisBraceLink | undefined => {
@@ -108,8 +123,9 @@ export function SubmittalPackagesPage() {
               <PackageCard
                 key={pkg.id}
                 pkg={pkg}
-                open={pkg.id === openPackageId}
-                onOpen={(p) => setChosenOpenId(p.id)}
+                open={openIds.has(pkg.id)}
+                onOpen={(p) => openPackage(p.id)}
+                onToggle={(p) => togglePackage(p.id)}
                 onDownload={setPreviewing}
                 onEdit={setEditing}
                 onAddPart={browseCatalog}
@@ -136,7 +152,7 @@ export function SubmittalPackagesPage() {
         open={createOpen}
         projectName={projectName}
         onSubmit={(name) => {
-          setChosenOpenId(createPackage(projectId, name));
+          openPackage(createPackage(projectId, name));
           setCreateOpen(false);
           message.success('Package created');
         }}
