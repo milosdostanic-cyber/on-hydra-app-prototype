@@ -94,6 +94,11 @@ export type Brace = {
   isStructureUserDefined: boolean;
   isFastenerUserDefined: boolean;
   config?: BraceConfig;
+  /**
+   * Seed brace whose step 5 part picks this brace uses. Set on copies of seed braces, which have
+   * no full `config` and keep their picks in `SEED_BRACE_PART_PICKS` under the original id.
+   */
+  seedPartsFromId?: string;
 };
 
 export type SeisBraceFile = {

@@ -212,6 +212,7 @@ export function SeisBraceProvider({ children }: { children: ReactNode }) {
             ...b,
             id: `br-${Date.now()}-${i}`,
             seismicDesignId: newId,
+            seedPartsFromId: b.seedPartsFromId ?? b.id,
           })),
         ]);
       }
@@ -255,6 +256,7 @@ export function SeisBraceProvider({ children }: { children: ReactNode }) {
         name: copyName,
         displayName: copyName,
         order,
+        seedPartsFromId: source.seedPartsFromId ?? source.id,
       },
     ]);
     return newId;

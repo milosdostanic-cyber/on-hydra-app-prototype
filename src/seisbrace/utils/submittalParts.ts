@@ -1,6 +1,6 @@
 import type { SeisBraceSubmittalPartInput } from '../../submittal/types';
 import { PIPE_ATTACHMENTS, STRUCTURAL_ATTACHMENTS, SWIVEL_TYPES } from '../data/partsCatalog';
-import { SEED_BRACE_PART_PICKS } from '../data/seisbraceMockData';
+import { seedPartPicksFor } from '../data/seisbraceMockData';
 import type { Brace } from '../types';
 
 export type DesignSubmittalParts = {
@@ -17,7 +17,7 @@ export type DesignSubmittalParts = {
 function partPicks(brace: Brace) {
   if (brace.status !== 'COMPLETE') return null;
   const cfg = brace.config;
-  const seed = SEED_BRACE_PART_PICKS[brace.id];
+  const seed = seedPartPicksFor(brace);
   const swivelTypeId = cfg?.swivelTypeId ?? seed?.swivelTypeId ?? null;
   const pipeAttachmentId = cfg?.pipeAttachmentId ?? seed?.pipeAttachmentId ?? null;
   const structuralAttachmentId = cfg?.structuralAttachmentId ?? seed?.structuralAttachmentId ?? null;

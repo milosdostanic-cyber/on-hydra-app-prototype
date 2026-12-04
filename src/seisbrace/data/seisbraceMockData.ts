@@ -275,3 +275,11 @@ export const SEED_BRACE_PART_PICKS: Record<
   'br-8': { swivelTypeId: 'sw-4r', pipeAttachmentId: 'pa-202', structuralAttachmentId: 'st-1' },
   'br-9': { swivelTypeId: 'sw-4r', pipeAttachmentId: 'pa-202', structuralAttachmentId: 'st-1' },
 };
+
+/** Seed part picks of a brace, also for a copy of a seed brace (`seedPartsFromId`). */
+export function seedPartPicksFor(brace: Pick<Brace, 'id' | 'seedPartsFromId'>) {
+  return (
+    SEED_BRACE_PART_PICKS[brace.id] ??
+    (brace.seedPartsFromId ? SEED_BRACE_PART_PICKS[brace.seedPartsFromId] : undefined)
+  );
+}

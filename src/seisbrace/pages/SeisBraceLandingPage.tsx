@@ -29,6 +29,7 @@ import { SubmittalManagerLinkSection } from '../components/SubmittalManagerLinkS
 import { SubmittalOptionsModal, type ReportSubmittalChoice } from '../components/SubmittalOptionsModal';
 import { useSeisBrace } from '../context/SeisBraceContext';
 import { useSeisBraceWizard } from '../context/SeisBraceWizardContext';
+import { seedPartPicksFor } from '../data/seisbraceMockData';
 import type { Brace, SeisBraceFile, SeismicDesign } from '../types';
 import { designSubmittalParts } from '../utils/submittalParts';
 
@@ -172,6 +173,8 @@ export function SeisBraceLandingPage() {
 
   const startEditBrace = (brace: Brace) => {
     const cfg = brace.config;
+    // Seed braces keep their step 5 picks outside `config`; preselect them so editing keeps the parts.
+    const seedPicks = seedPartPicksFor(brace);
     resetDraft({
       seismicDesignId: brace.seismicDesignId,
       braceId: brace.id,
@@ -205,9 +208,9 @@ export function SeisBraceLandingPage() {
       braceAngleMax: cfg?.braceAngleMax ?? 59,
       lrMax: cfg?.lrMax ?? 200,
       braceMember: cfg?.braceMember ?? '1 NPS Sch 40',
-      swivelTypeId: cfg?.swivelTypeId ?? null,
-      pipeAttachmentId: cfg?.pipeAttachmentId ?? null,
-      structuralAttachmentId: cfg?.structuralAttachmentId ?? null,
+      swivelTypeId: cfg?.swivelTypeId ?? seedPicks?.swivelTypeId ?? null,
+      pipeAttachmentId: cfg?.pipeAttachmentId ?? seedPicks?.pipeAttachmentId ?? null,
+      structuralAttachmentId: cfg?.structuralAttachmentId ?? seedPicks?.structuralAttachmentId ?? null,
     });
     navigate('/seisbrace/wizard/seismic-coefficient');
   };
