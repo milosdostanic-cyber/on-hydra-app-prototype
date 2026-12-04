@@ -134,6 +134,7 @@ export function SeisBraceLandingPage() {
     linkedPackage?.source && linkedPackage.source.signature !== designParts.signature,
   );
   const projectFiles = projectId ? filesForProject(projectId) : [];
+  const submittalFiles = projectFiles.filter((f) => f.kind === 'submittal');
   const userFiles = projectFiles.filter((f) => f.kind === 'user');
 
   // Reset brace selection when the active design changes.
@@ -249,17 +250,22 @@ export function SeisBraceLandingPage() {
     });
   };
 
-  /**
-   * Stub of the real app's generated PDF: it only downloads. The real app keeps no list of generated
-   * reports (its "Submittals and Reports" list is always empty), so the prototype does not either.
-   */
   const handleGenerate = (choice: ReportSubmittalChoice) => {
     setSubmittalOpen(false);
-    message.success(
-      choice.includeSubmittal
-        ? 'Report with submittal generated successfully and is being downloaded.'
-        : 'Report generated successfully and is being downloaded.',
-    );
+    if (choice.report && projectId && selectedDesign) {
+      // Stub of the real app's generated PDF: it shows up in "Submittals and Reports".
+      const slug = selectedDesign.displayName.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase();
+      addFile(projectId, `${slug}-${choice.includeSubmittal ? 'report-and-submittal' : 'report'}.pdf`, {
+        title: `${selectedDesign.displayName}: ${choice.includeSubmittal ? 'report and submittal' : 'calculations report'}`,
+        kind: 'submittal',
+      });
+      message.success(
+        choice.includeSubmittal
+          ? 'Report with submittal generated successfully and is being downloaded.'
+          : 'Report generated successfully and is being downloaded.',
+      );
+    }
+    if (choice.sendToSubmittalManager) sendDesignToSubmittalManager();
   };
 
   const handleDownloadFile = (file: SeisBraceFile) => {
@@ -468,20 +474,19 @@ export function SeisBraceLandingPage() {
                     }}
                   >
                     <Space orientation="vertical" size={token.marginLG} style={{ width: '100%' }}>
-                      <SubmittalManagerLinkSection
-                        linkedPackage={
-                          linkedPackage?.source
-                            ? {
-                                name: linkedPackage.name,
-                                syncedAt: linkedPackage.source.syncedAt,
-                                outOfDate: linkedPackageOutOfDate,
-                              }
-                            : undefined
-                        }
-                        partCount={designParts.parts.length}
-                        skippedBraceCount={designParts.skippedBraceCount}
-                        onSend={sendDesignToSubmittalManager}
-                        onView={() => linkedPackage && navigate(`${submittalManagerPath}?packageId=${linkedPackage.id}`)}
+                      {linkedPackage?.source ? (
+                        <SubmittalManagerLinkSection
+                          packageName={linkedPackage.name}
+                          syncedAt={linkedPackage.source.syncedAt}
+                          outOfDate={linkedPackageOutOfDate}
+                          onView={() => navigate(`${submittalManagerPath}?packageId=${linkedPackage.id}`)}
+                          onUpdate={sendDesignToSubmittalManager}
+                        />
+                      ) : null}
+                      <FileListSection
+                        title="Submittals and Reports"
+                        files={submittalFiles}
+                        onDownload={handleDownloadFile}
                       />
                       <FileListSection
                         title="User Uploaded Files"
@@ -512,6 +517,9 @@ export function SeisBraceLandingPage() {
       <SubmittalOptionsModal
         open={submittalOpen}
         selectedBraceCount={selectedBraceKeys.length}
+        designPartCount={designParts.parts.length}
+        skippedBraceCount={designParts.skippedBraceCount}
+        linkedPackageName={linkedPackage?.name}
         attachmentFiles={userFiles}
         onGenerate={handleGenerate}
         onCancel={() => setSubmittalOpen(false)}
