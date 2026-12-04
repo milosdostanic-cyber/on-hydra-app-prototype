@@ -29,9 +29,8 @@ Korisnik u SeisBrace-u bira delove za svaki brace. Kad napravi report sa submitt
 ## Šta dizajn predlaže
 
 1. Modal "Report & Submittal" u SeisBrace-u postaje lista akcija. Korisnik može da štiklira više akcija i pokrene ih jednim klikom.
-   - **Generate Report:** za selektovane braceove, kao danas.
-   - **Add a submittal to the report:** cut sheetovi u PDF reportu, kao današnja opcija "Report and a Submittal". To je dodatak reportu, pa stoji ispod kartice reporta, zajedno sa prilozima.
-   - **Send to Submittal Manager:** novo. Uvek uzima ceo dizajn, i kartica to kaže.
+   - **Generate Report** ili **Generate Report and a Submittal:** dve opcije iz prave aplikacije, jedna pored druge. Korisnik bira jednu, za selektovane braceove, kao danas.
+   - **Send to Submittal Manager:** novo, ispod te dve opcije. Može zajedno sa reportom. Uvek uzima ceo dizajn, i kartica to kaže.
 2. "Send to Submittal Manager" pravi jedan paket po dizajnu, sa imenom "SeisBrace – ime dizajna". Kad korisnik pošalje ponovo, isti paket se ažurira i ne nastaje novi.
 3. Paket dobija delove iz svih braceova u dizajnu. Količina po delu je zbir količina braceova. Braceovi bez izabranih delova ostaju van, a modal kaže koliko ih je.
 4. U Submittal Manageru paket ima oznaku "From SeisBrace", ime dizajna, kolonu Qty i dugme za otvaranje dizajna u SeisBrace-u.
@@ -90,17 +89,16 @@ Miloš je tražio da SeisBrace i Submittal Manager u prototipu izgledaju i rade 
   - Prazno stanje koristi DS Empty State Block (UX-017).
   - U redu tabele je "Edit", a "Copy" i "Delete" su u meniju (UX-010, UX-021).
 
-- Dugme "Report & Submittal":
-  - U pravoj aplikaciji je aktivno tek kad je selektovan bar jedan brace.
-  - U prototipu je aktivno kad modal ima šta da uradi: kad je selektovan bar jedan brace (report) ili kad bar jedan brace ima delove (Submittal Manager uzima ceo dizajn, pa selekcija nije potrebna).
-  - Kad je neaktivno, tooltip kaže zašto: "Add a brace to this design first" ili "Finish at least one brace to create a report or a submittal".
-- Modal "Report & Submittal" ima dve kartice, DS `OptionCard` sa checkboxom, i obe mogu da se štikliraju:
-  - "Generate Report" za selektovane braceove. Ispod nje, u sivom bloku, su "Add a submittal to the report" i "Select Attachments to Include". Taj blok se vidi samo kad je report štikliran.
-  - "Send to Submittal Manager" kaže koliko delova ide, da ide ceo dizajn i koliko braceova ostaje van.
-  - Isključena kartica i dalje čitljivo kaže šta treba uraditi.
-  - Dugme u footeru menja tekst: "Generate", "Send" ili "Generate and Send". Neaktivno je kad ništa nije izabrano.
-  - Kao prilozi se nude samo fajlovi koje je korisnik postavio (fastener calculations), kao u pravoj aplikaciji. Ranije su se nudili i gotovi reporti.
+- Dugme "Report & Submittal" radi kao u pravoj aplikaciji: aktivno je tek kad je selektovan bar jedan brace. Tooltip kaže "Select at least one brace to create a Submittal". Kad dizajn nema braceova, kaže "Add a brace to this design first".
+- Modal "Choose Submittal Option" (782px) je kao u pravoj aplikaciji, sa jednim dodatkom:
+  - Dve opcije jedna pored druge: "Generate Report" i "Generate Report and a Submittal". To su DS `OptionCard` sa radiom. Korisnik bira jednu, a drugi klik na izabranu je poništava.
+  - Ispod je nova kartica "Send to Submittal Manager", sa checkboxom. Može zajedno sa reportom. Kaže koliko delova ide, da ide ceo dizajn i koliko braceova ostaje van.
+  - Kad se modal otvori, ništa nije izabrano, pa je "Generate" neaktivno dok korisnik ne izabere.
+  - Dugme u footeru menja tekst: "Generate", "Send" ili "Generate and Send".
+  - "Select Attachments to Include" je u sivom bloku ispod. Nudi samo fajlove koje je korisnik postavio. Aktivan je odmah, kao u pravoj aplikaciji. Prilozi idu samo uz report.
   - Napravljeni report se pojavi u listi "Submittals and Reports".
+  - Ikonice imaju iste boje kao iste ikonice u aplikaciji: PDF je crven (`colorError`), kao u SeisBrace listi fajlova i u pregledu PDF-a u Submittal Manageru. Submittal je `colorPrimary`, a slanje `colorInfo`, kao u BOM Export karticama. Na isključenoj kartici ikonica je siva.
+  - Tekstovi u karticama su kraći, a smisao je isti. Primer: "The calculations report plus a submittal with the product specifications of the selected parts."
 
 - Korak 5 "Select Parts" koristi karticu dela po Figma komponenti "BOM / SKU Match Card / Horizontal" (BOM - RSFC, 5499:144987): slika 72px levo, naslov Heading 5, redovi "Label: vrednost". Istu kompoziciju već ima BOM SKU kartica u kodu. Kartice su u beloj sekciji, pa imaju radius 6 i nemaju senku (UX-023). Swivel i Sway Brace Fitting imaju prave figure i slike iz prave aplikacije (AF700, AF075, AF730, AF735 i druge). AF077 je isključen sa porukom "Not available with current configuration", kao u pravoj aplikaciji. Tekstovi su iz prave aplikacije: "Listed Load Rating", "Attachment Size" i "Attachment Capacity".
 
@@ -138,7 +136,7 @@ Provereno 4. decembra: `tsc -b` prolazi. U browseru na 1440x900 slanje pravi pak
 
 | Fajl | Izmena |
 | --- | --- |
-| `src/seisbrace/components/SubmittalOptionsModal.tsx` | Modal sa dve akcije (DS `OptionCard`, checkbox); dodaci reporta u bloku ispod kartice. |
+| `src/seisbrace/components/SubmittalOptionsModal.tsx` | Modal "Choose Submittal Option": dve report opcije iz prave aplikacije i "Send to Submittal Manager". |
 | `src/seisbrace/pages/SeisBraceLandingPage.tsx` | Šalje dizajn u Submittal Manager, prikazuje povezani paket i otvara dizajn iz linka `?design=`. "Report & Submittal" radi i bez selekcije, za Submittal Manager. |
 | `src/seisbrace/components/SubmittalManagerLinkSection.tsx` | Novo: povezani paket sa statusom ispod tabele braceova. |
 | `src/seisbrace/utils/submittalParts.ts` | Novo: delovi celog dizajna sa zbirnim količinama i "potpisom" za proveru promena. |

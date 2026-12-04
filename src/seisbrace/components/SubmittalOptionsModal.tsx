@@ -1,8 +1,8 @@
-import { FilePdfOutlined, SendOutlined } from '@ant-design/icons';
+import { FilePdfOutlined, SendOutlined, SnippetsOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
 
 import { hydraBaseStrong, hydraTextStyleToReactCss } from '../../theme/hydraTypography';
-import { Checkbox, Flex, Modal, Typography, theme } from '../../ui/antd';
+import { Checkbox, Col, Flex, Modal, Row, Typography, theme } from '../../ui/antd';
 import { OptionCard } from '../../ui/OptionCard';
 import type { SeisBraceFile } from '../types';
 
@@ -13,13 +13,13 @@ export type ReportSubmittalChoice = {
   fileIds: string[];
 };
 
+type ReportOption = 'report' | 'report-and-submittal';
+
 type Props = {
   open: boolean;
-  designName: string;
   selectedBraceCount: number;
   /** Whole-design numbers for the Submittal Manager action. */
   designPartCount: number;
-  includedBraceCount: number;
   skippedBraceCount: number;
   /** Name of the package already linked to this design, if any. */
   linkedPackageName?: string;
@@ -34,20 +34,19 @@ function plural(count: number, word: string) {
 }
 
 /**
- * Report & Submittal (real app `SubmittalOptionsModal`, extended for SUBMGR-26).
- * - Two actions, each a DS `OptionCard` (type option, checkbox, horizontal). The user can tick both
- *   and run them in one go (Matt, 1 Dec weekly).
- * - "Generate Report" uses the braces selected in the table. Its extras (the real app's "Report and a
- *   Submittal" option and the attachments) sit in a nested block under the card, because they only
- *   change the report. Nested block: `colorFillQuaternary`, `borderRadius` 6, no shadow (UX-023).
- * - "Send to Submittal Manager" always uses the whole design.
+ * "Choose Submittal Option" (real app `SubmittalOptionsModal`, 782px, extended for SUBMGR-26).
+ * - The real app's two report options, side by side, as DS `OptionCard` (type option, radio,
+ *   horizontal). The user picks one; clicking the picked one again clears it.
+ * - "Send to Submittal Manager" (new) is a checkbox card below. It can run together with a report,
+ *   so the modal does not have to be opened twice (Matt, 1 Dec weekly). It uses the whole design.
+ * - Nothing is picked when the modal opens, so "Generate" stays disabled until the user picks.
+ * - "Select Attachments to Include" as in the real app, in a nested block (`colorFillQuaternary`,
+ *   `borderRadius` 6, no shadow, UX-023). Always active, as in the real app; the files only go with a report.
  */
 export function SubmittalOptionsModal({
   open,
-  designName,
   selectedBraceCount,
   designPartCount,
-  includedBraceCount,
   skippedBraceCount,
   linkedPackageName,
   attachmentFiles,
@@ -55,43 +54,31 @@ export function SubmittalOptionsModal({
   onCancel,
 }: Props) {
   const { token } = theme.useToken();
-  const [report, setReport] = useState(true);
-  const [includeSubmittal, setIncludeSubmittal] = useState(false);
+  const [reportOption, setReportOption] = useState<ReportOption | null>(null);
   const [sendToSubmittalManager, setSendToSubmittalManager] = useState(false);
   const [fileIds, setFileIds] = useState<string[]>([]);
 
-  const canReport = selectedBraceCount > 0;
   const canSend = designPartCount > 0;
 
   useEffect(() => {
     if (open) {
-      setReport(canReport);
-      setIncludeSubmittal(false);
-      setSendToSubmittalManager(!canReport && canSend);
+      setReportOption(null);
+      setSendToSubmittalManager(false);
       setFileIds([]);
     }
-    // Reset only when the modal opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const reportOn = canReport && report;
+  const reportOn = reportOption !== null;
   const sendOn = canSend && sendToSubmittalManager;
   const okText = reportOn && sendOn ? 'Generate and Send' : sendOn ? 'Send' : 'Generate';
-
-  /** Keeps the reason readable on a disabled card (the card greys its own text). */
-  const hint = (text: string) => <span style={{ color: token.colorTextSecondary }}>{text}</span>;
-
-  const reportDescription = canReport
-    ? `A PDF with all the calculations for the ${plural(selectedBraceCount, 'selected brace')}.`
-    : hint('Select at least one brace in the table to create a report.');
+  const pick = (option: ReportOption) => setReportOption((current) => (current === option ? null : option));
+  const braces = plural(selectedBraceCount, 'selected brace');
 
   const sendDescription = canSend ? (
     <Flex vertical gap={token.marginXXS}>
       <span>
-        {linkedPackageName
-          ? `Updates the package “${linkedPackageName}” with ${plural(designPartCount, 'part')} and their quantities.`
-          : `Creates a package with ${plural(designPartCount, 'part')} and their quantities.`}{' '}
-        Uses all {plural(includedBraceCount, 'brace')} with parts in this design, not only the selected ones.
+        {linkedPackageName ? `Updates “${linkedPackageName}”` : 'Creates a package'} with{' '}
+        {plural(designPartCount, 'part')} and quantities. It uses the whole design, not only the selected braces.
       </span>
       {skippedBraceCount > 0 ? (
         <span style={{ color: token.colorWarningText }}>
@@ -101,100 +88,72 @@ export function SubmittalOptionsModal({
       ) : null}
     </Flex>
   ) : (
-    hint('No brace in this design has parts yet. Finish step 5 for a brace first.')
+    <span style={{ color: token.colorTextSecondary }}>
+      No brace has parts yet. Finish step 5 for a brace first.
+    </span>
   );
+
+  const cardStyle = { height: '100%', alignItems: 'flex-start' } as const;
+  /**
+   * Icon colours match the same icons elsewhere in the app: PDF red as in the SeisBrace file list and
+   * the Submittal PDF preview (`colorError`); submittal package `colorPrimary` and send `colorInfo`
+   * as in the BOM Export cards. A disabled card greys its icon.
+   */
+  const iconColor = (color: string, disabled = false) => ({ color: disabled ? token.colorTextDisabled : color });
 
   return (
     <Modal
       open={open}
-      title="Report & Submittal"
+      title="Choose Submittal Option"
       okText={okText}
       okButtonProps={{ disabled: !reportOn && !sendOn }}
       onOk={() =>
         onGenerate({
           report: reportOn,
-          includeSubmittal: reportOn && includeSubmittal,
+          includeSubmittal: reportOption === 'report-and-submittal',
           sendToSubmittalManager: sendOn,
           fileIds: reportOn ? fileIds : [],
         })
       }
       onCancel={onCancel}
-      width={640}
+      width={782}
       destroyOnHidden
     >
       <Flex vertical gap={token.margin}>
-        <Typography.Text type="secondary">
-          Choose what to create for “{designName}”. You can pick both.
-        </Typography.Text>
-
-        <Flex vertical gap={token.marginXS}>
-          <OptionCard
-            type="option"
-            layout="horizontal"
-            control="checkbox"
-            icon={<FilePdfOutlined />}
-            title="Generate Report"
-            description={reportDescription}
-            selected={reportOn}
-            disabled={!canReport}
-            onClick={() => setReport((v) => !v)}
-            style={{ alignItems: 'flex-start' }}
-          />
-
-          {reportOn ? (
-            <Flex
-              vertical
-              gap={token.marginSM}
-              style={{
-                marginInlineStart: token.paddingLG,
-                padding: token.padding,
-                background: token.colorFillQuaternary,
-                borderRadius: token.borderRadius,
-              }}
-            >
-              <Checkbox checked={includeSubmittal} onChange={(e) => setIncludeSubmittal(e.target.checked)}>
-                <Flex vertical gap={token.marginXXS}>
-                  <Typography.Text style={hydraTextStyleToReactCss(hydraBaseStrong)}>
-                    Add a submittal to the report
-                  </Typography.Text>
-                  <Typography.Text type="secondary">
-                    Adds the product specifications of the parts used by the selected braces.
-                  </Typography.Text>
-                </Flex>
-              </Checkbox>
-
-              {attachmentFiles.length > 0 ? (
-                <Flex
-                  vertical
-                  gap={token.marginXS}
-                  style={{
-                    paddingTop: token.marginSM,
-                    borderTop: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}`,
-                  }}
-                >
-                  <Typography.Text style={hydraTextStyleToReactCss(hydraBaseStrong)}>
-                    Select Attachments to Include
-                  </Typography.Text>
-                  <Checkbox.Group value={fileIds} onChange={(vals) => setFileIds(vals as string[])}>
-                    <Flex vertical gap={token.marginXS}>
-                      {attachmentFiles.map((file) => (
-                        <Checkbox key={file.id} value={file.id}>
-                          {file.title}
-                        </Checkbox>
-                      ))}
-                    </Flex>
-                  </Checkbox.Group>
-                </Flex>
-              ) : null}
-            </Flex>
-          ) : null}
-        </Flex>
+        <Row gutter={[token.margin, token.margin]} role="radiogroup" aria-label="Report option">
+          <Col span={12}>
+            <OptionCard
+              type="option"
+              layout="horizontal"
+              control="radio"
+              icon={<FilePdfOutlined style={iconColor(token.colorError)} />}
+              title="Generate Report"
+              description={`A report of all calculations for the ${braces}.`}
+              selected={reportOption === 'report'}
+              onClick={() => pick('report')}
+              style={cardStyle}
+            />
+          </Col>
+          <Col span={12}>
+            <OptionCard
+              type="option"
+              layout="horizontal"
+              control="radio"
+              icon={<SnippetsOutlined style={iconColor(token.colorPrimary)} />}
+              title="Generate Report and a Submittal"
+              description="The calculations report plus a submittal with the product specifications of the selected parts."
+              selected={reportOption === 'report-and-submittal'}
+              onClick={() => pick('report-and-submittal')}
+              style={cardStyle}
+            />
+          </Col>
+        </Row>
 
         <OptionCard
           type="option"
           layout="horizontal"
           control="checkbox"
-          icon={<SendOutlined />}
+          icon={<SendOutlined style={iconColor(token.colorInfo, !canSend)} />}
           title="Send to Submittal Manager"
           description={sendDescription}
           selected={sendOn}
@@ -202,6 +161,27 @@ export function SubmittalOptionsModal({
           onClick={() => setSendToSubmittalManager((v) => !v)}
           style={{ alignItems: 'flex-start' }}
         />
+
+        {attachmentFiles.length > 0 ? (
+          <Flex
+            vertical
+            gap={token.marginSM}
+            style={{ padding: token.padding, background: token.colorFillQuaternary, borderRadius: token.borderRadius }}
+          >
+            <Typography.Text style={hydraTextStyleToReactCss(hydraBaseStrong)}>
+              Select Attachments to Include
+            </Typography.Text>
+            <Checkbox.Group value={fileIds} onChange={(vals) => setFileIds(vals as string[])}>
+              <Flex vertical gap={token.marginXS}>
+                {attachmentFiles.map((file) => (
+                  <Checkbox key={file.id} value={file.id}>
+                    {file.title}
+                  </Checkbox>
+                ))}
+              </Flex>
+            </Checkbox.Group>
+          </Flex>
+        ) : null}
       </Flex>
     </Modal>
   );

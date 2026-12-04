@@ -280,16 +280,15 @@ export function SeisBraceLandingPage() {
   const hasDesigns = designs.length > 0;
 
   /**
-   * "Report & Submittal" is on when the modal has something to do: a selected brace (report) or a
-   * brace with parts (Submittal Manager uses the whole design). The real app only checks the
-   * selection; the prototype also allows sending without one (SUBMGR-26).
+   * "Report & Submittal" works as in the real app: on only when at least one brace is selected.
+   * Incomplete braces cannot be selected, so a selection always has calculations.
    */
-  const canOpenReportSubmittal = selectedBraceKeys.length > 0 || designParts.parts.length > 0;
+  const canOpenReportSubmittal = selectedBraceKeys.length > 0;
   const reportSubmittalDisabledReason =
     braces.length === 0
       ? 'Add a brace to this design first'
       : !canOpenReportSubmittal
-        ? 'Finish at least one brace to create a report or a submittal'
+        ? 'Select at least one brace to create a Submittal'
         : undefined;
 
   return (
@@ -514,10 +513,8 @@ export function SeisBraceLandingPage() {
 
       <SubmittalOptionsModal
         open={submittalOpen}
-        designName={selectedDesign?.displayName ?? ''}
         selectedBraceCount={selectedBraceKeys.length}
         designPartCount={designParts.parts.length}
-        includedBraceCount={designParts.includedBraceCount}
         skippedBraceCount={designParts.skippedBraceCount}
         linkedPackageName={linkedPackage?.name}
         attachmentFiles={userFiles}
