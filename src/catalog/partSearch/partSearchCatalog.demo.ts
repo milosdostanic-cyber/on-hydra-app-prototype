@@ -1,10 +1,13 @@
 /**
  * Prototype data for the Part Search listing (PRD "Part Search E-Commerce Style Filtering").
  *
- * Category tree: the 4 top categories of the prototype with every group and category under them on asc-es.com/products
- * (read 8 Dec 2026). ConnectED builds its tree from the same PIM "Web Classification". The 4th level is filled in only
- * under Pipe Joining Systems › Grooved, as on ConnectED dev. Sprinklers › Standard Response comes from ConnectED dev
- * (asc-es has no Sprinklers group). "Coated Products" is left out: on asc-es it is a page, not a product.
+ * Category tree: the 6 top categories of ConnectED dev. Under the first 5, every group and category on
+ * asc-es.com/products (read 8 Dec 2026); ConnectED builds its tree from the same PIM "Web Classification". FPP is
+ * copied from dev (Fire Sprinkler Accessories › Accessories). The 4th level is filled in only under Pipe Joining
+ * Systems › Grooved, as on dev. Sprinklers › Standard Response comes from dev (asc-es has no Sprinklers group).
+ * Left out: "Coated Products" and "Custom Steel Fabrications" (pages on asc-es, not products) and FPP 03-126 SlicTite
+ * Sealant (no photo on dev, Connect Portal or asc-es). Dev spells the Performance group "Engineered Pipe Supports and
+ * SWAGE NIPPLEubbers", a data error; it is "Snubbers" here.
  * Every leaf category has at least one real part with its asc-es photo. The first 48 parts were seen on ConnectED and
  * Connect Portal; the rest are the first products asc-es lists in that category. Brand is the asc-es brand. Origin,
  * material, product type and the size range stand in for the PIM attributes the developer picks; they are demo values.
@@ -57,7 +60,7 @@ export const EMPTY_PART_SEARCH_FILTERS: PartSearchFilters = { brand: [], product
 
 const XR = '/assets/catalog/cross-reference';
 const FT = '/assets/catalog/featured-tiles';
-/** Product photos from asc-es.com (8 Dec 2026). 292D has no page of its own and uses the 292 photo. */
+/** Product photos from asc-es.com (8 Dec 2026). 292D has no page of its own and uses the 292 photo. 02-615 uses the photo of its 02-600 head guard line. */
 const PS = '/assets/catalog/part-search';
 
 function node(id: string, label: string, children: PartSearchNode[] = [], image?: string): PartSearchNode {
@@ -247,6 +250,33 @@ export const PART_SEARCH_TREE: PartSearchNode[] = [
       node('seismic-braces', 'Seismic Braces'),
       node('seismic-restraints', 'Seismic Restraints'),
       node('system-pipe-attachments', 'System (Pipe) Attachments'),
+    ]),
+  ]),
+  node('performance-products', 'Performance Products', [
+    node('engineered-pipe-supports-and-snubbers', 'Engineered Pipe Supports and Snubbers', [
+      node('constant-supports', 'Constant Supports'),
+      node('engineered-clamps-and-rollers', 'Engineered Clamps and Rollers'),
+      node('hydraulic-snubbers', 'Hydraulic Snubbers'),
+      node('mechanical-snubbers', 'Mechanical Snubbers'),
+      node('pipe-shoes-and-rollers', 'Pipe Shoes and Rollers'),
+      node('sway-braces', 'Sway Braces'),
+      node('sway-struts', 'Sway Struts'),
+      node('variable-springs', 'Variable Springs'),
+    ]),
+    node('nuclear-dod-doe-products', 'Nuclear, DOD, DOE Products', [
+      node('constant-supports', 'Constant Supports'),
+      node('hanger-rods-and-accessories', 'Hanger Rods and Accessories'),
+      node('hydraulic-snubbers', 'Hydraulic Snubbers'),
+      node('mechanical-snubbers', 'Mechanical Snubbers'),
+      node('pipe-and-structural-attachments', 'Pipe and Structural Attachments'),
+      node('sway-struts', 'Sway Struts'),
+      node('u-bolts-pipe-straps-and-anchors', 'U-Bolts, Pipe Straps and Anchors'),
+      node('variable-springs', 'Variable Springs'),
+    ]),
+  ]),
+  node('fpp', 'FPP', [
+    node('fire-sprinkler-accessories', 'Fire Sprinkler Accessories', [
+      node('accessories', 'Accessories'),
     ]),
   ]),
 ];
@@ -484,6 +514,23 @@ export const PART_SEARCH_PARTS: PartSearchPart[] = [
   part('support-systems/seismic-bracing/seismic-braces', 'AF771', 'Sway Brace Swivel Attachment', 'Sway Brace Swivel Attachment from AFCON.', 'AFCON', 'Seismic Brace', 'Domestic', 'Carbon Steel', `${PS}/af771.webp`),
   part('support-systems/seismic-bracing/seismic-restraints', 'AF777', 'Swivel Attachment', 'Swivel Attachment from AFCON.', 'AFCON', 'Seismic Brace', 'Domestic', 'Carbon Steel', `${PS}/af777.webp`),
   part('support-systems/seismic-bracing/system-pipe-attachments', 'AF001', 'Q Brace Clamp', 'Q Brace Clamp from AFCON.', 'AFCON', 'Seismic Brace', 'Domestic', 'Carbon Steel', `${PS}/af001.webp`),
+  part('performance-products/engineered-pipe-supports-and-snubbers/constant-supports', '80-V', 'Constant Supports, Model R, Standard and Corrosion Resistant', 'Our constant supports are the industry standard, providing reliable service for both big and small projects.', 'Anvil EPS', 'Support', 'Domestic', 'Carbon Steel', `${PS}/80-v.webp`),
+  part('performance-products/engineered-pipe-supports-and-snubbers/engineered-clamps-and-rollers', '170', 'Horizontal Traveler', 'Horizontal Traveler from Anvil EPS.', 'Anvil EPS', 'Clamp', 'Domestic', 'Carbon Steel', `${PS}/170.webp`),
+  part('performance-products/engineered-pipe-supports-and-snubbers/hydraulic-snubbers', 'C-200', 'Hydraulic Snubber with Extension, Standard and Corrosion Resistant', 'Hydraulic Snubbers allow free thermal movement of piping and equipment during normal operation.', 'Anvil EPS', 'Snubber', 'Domestic', 'Carbon Steel', `${PS}/c-200.webp`),
+  part('performance-products/engineered-pipe-supports-and-snubbers/mechanical-snubbers', 'PSA 1', 'Mechanical Snubber PSA 1, 3, 10', 'The Basic-PSA Mechanical Snubber is used to prevent shock forces from causing damaging motions in piping…', 'Basic PSA', 'Snubber', 'Domestic', 'Carbon Steel', `${PS}/psa-1.webp`),
+  part('performance-products/engineered-pipe-supports-and-snubbers/pipe-shoes-and-rollers', '76SD', 'Fabricated Roller for Large Diameter Pipe', 'Fabricated Roller for Large Diameter Pipe from Anvil EPS.', 'Anvil EPS', 'Support', 'Domestic', 'Carbon Steel', `${PS}/76sd.webp`),
+  part('performance-products/engineered-pipe-supports-and-snubbers/sway-braces', '296', '296 Sway Brace - Standard & Corrosion Resistant', 'Our vibration controls and sway braces provide restoring force to dampen transient loads.', 'Anvil EPS', 'Seismic Brace', 'Domestic', 'Carbon Steel', `${PS}/296.webp`),
+  part('performance-products/engineered-pipe-supports-and-snubbers/sway-struts', '222', 'Mini-Sway Strut 222 & C222 - Standard & Corrosion Resistant', 'Sway struts provide double acting restraining forces along the axis of the strut.', 'Anvil EPS', 'Seismic Brace', 'Domestic', 'Carbon Steel', `${PS}/222.webp`),
+  part('performance-products/engineered-pipe-supports-and-snubbers/variable-springs', '82', '82 Short Spring Hangers - Standard & Corrosion Resistant', 'Variable spring hangers provide economical support for piping systems with vertical thermal expansion.', 'Anvil EPS', 'Hanger', 'Domestic', 'Carbon Steel', `${PS}/82.webp`),
+  part('performance-products/nuclear-dod-doe-products/constant-supports', '80-VN', 'Constant Supports - Nuclear', 'Our constant supports are the industry standard, providing reliable service for both big and small projects.', 'Anvil EPS', 'Support', 'Domestic', 'Carbon Steel', `${PS}/80-vn.webp`),
+  part('performance-products/nuclear-dod-doe-products/hanger-rods-and-accessories', '290', 'Weldless Eye Nut - RH', 'Weldless Eye Nut - RH from Anvil.', 'Anvil', 'Hanger', 'Domestic', 'Carbon Steel', `${PS}/290.webp`),
+  part('performance-products/nuclear-dod-doe-products/hydraulic-snubbers', '200N', 'Hydraulic Snubber with Extension - Nuclear', 'Hydraulic Snubbers allow free thermal movement of piping and equipment during normal operation.', 'Anvil EPS', 'Snubber', 'Domestic', 'Carbon Steel', `${PS}/200n.webp`),
+  part('performance-products/nuclear-dod-doe-products/mechanical-snubbers', 'PSA 3', 'Mechanical Snubber PSA 1, 3, 10', 'The Basic-PSA Mechanical Snubber is used to prevent shock forces from causing damaging motions in piping…', 'Basic PSA', 'Snubber', 'Domestic', 'Carbon Steel', `${PS}/psa-3.webp`),
+  part('performance-products/nuclear-dod-doe-products/pipe-and-structural-attachments', '212', 'Medium Pipe Clamp', 'Medium Pipe Clamp from Anvil.', 'Anvil', 'Clamp', 'Domestic', 'Carbon Steel', `${PS}/212.webp`),
+  part('performance-products/nuclear-dod-doe-products/sway-struts', '211N', 'Sway Strut 211N & 640N - Nuclear', 'Sway struts provide double acting restraining forces along the axis of the strut.', 'Anvil EPS', 'Seismic Brace', 'Domestic', 'Carbon Steel', `${PS}/211n.webp`),
+  part('performance-products/nuclear-dod-doe-products/u-bolts-pipe-straps-and-anchors', '137S', 'Special U-Bolt', 'Special U-Bolt from Anvil.', 'Anvil', 'Accessory', 'Domestic', 'Carbon Steel', `${PS}/137s.webp`),
+  part('performance-products/nuclear-dod-doe-products/variable-springs', '82N', 'Short Spring Hangers - Nuclear', 'Variable spring hangers provide economical support for piping systems with vertical thermal expansion.', 'Anvil EPS', 'Hanger', 'Domestic', 'Carbon Steel', `${PS}/82n.webp`),
+  part('fpp/fire-sprinkler-accessories/accessories', '02-615', 'One-Piece Sprinkler Head Guard', 'FPPI sprinkler head guards protect sprinkler heads from light contact in warehouses and similar spaces.', 'FPPI', 'Accessory', 'Domestic', 'Brass', `${PS}/02-615.webp`),
 ];
 
 /** Nodes along `path`, stopping at the first id that does not exist. */

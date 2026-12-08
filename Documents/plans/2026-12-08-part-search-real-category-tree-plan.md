@@ -10,7 +10,8 @@ Today the demo tree is small and partly made up: 4 top categories, 7 groups, 11 
 
 - Only `src/catalog/partSearch/partSearchCatalog.demo.ts` and new photos in `public/assets/catalog/part-search/`.
 - No change to the page, the tiles, the filters or the part page.
-- Keep the same 4 top categories: Flow Control, Pipe Joining Systems, Fire Protection and Fabrication Products, Support Systems. Performance Products and FPP are not added (suggestion only, Miloš decides).
+- First pass: the same 4 top categories (Flow Control, Pipe Joining Systems, Fire Protection and Fabrication Products, Support Systems).
+- Second pass (Miloš: "add them"): Performance Products (asc-es tree) and FPP (copied from dev: Fire Sprinkler Accessories › Accessories, part 02-615).
 
 ## Source of names
 
