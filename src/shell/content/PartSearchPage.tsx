@@ -1,8 +1,7 @@
 import {
   AppstoreOutlined,
-  ArrowLeftOutlined,
   DownloadOutlined,
-  DownOutlined,
+  LeftOutlined,
   TableOutlined,
 } from "@ant-design/icons";
 import { useEffect, useMemo, useState } from "react";
@@ -58,7 +57,7 @@ import {
   AppSearchInput,
   Button,
   Card,
-  Dropdown,
+  Divider,
   EmptyStateBlock,
   Flex,
   message,
@@ -67,7 +66,6 @@ import {
   Table,
   Typography,
   theme,
-  Tooltip,
 } from "../../ui/antd";
 import { setLastScopedProjectId } from "../lastProjectScope";
 import { shellContentRailStyle } from "../shellContentRail";
@@ -137,6 +135,15 @@ export function PartSearchPage() {
     : DEFAULT_PAGE_SIZE;
   const [queryDraft, setQueryDraft] = useState(query);
   useEffect(() => setQueryDraft(query), [query]);
+  // Long category levels: only the first rows show until "Show all"; a filter field finds a tile by name. Both reset
+  // when the level changes.
+  const pathKey = path.join("/");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [categoriesExpanded, setCategoriesExpanded] = useState(false);
+  useEffect(() => {
+    setCategoryFilter("");
+    setCategoriesExpanded(false);
+  }, [pathKey]);
 
   /** Writes the URL. Category moves push (Back goes up a level); everything else replaces. Page goes back to 1. */
   const update = (
@@ -243,6 +250,16 @@ export function PartSearchPage() {
     image: partSearchNodeImage(validPath, node),
     count: countIn([...validPath, node.id]),
   }));
+  // Up to 2 rows of 4 show at once; a longer level gets "Show all N categories" and the filter field.
+  const categoryLimit = 8;
+  const manyCategories = categoryCards.length > categoryLimit;
+  const categoryQuery = categoryFilter.trim().toLowerCase();
+  const matchedCategoryCards = categoryQuery
+    ? categoryCards.filter((card) => card.label.toLowerCase().includes(categoryQuery))
+    : categoryCards;
+  const collapsibleCategories = manyCategories && !categoryQuery;
+  const shownCategoryCards =
+    collapsibleCategories && !categoriesExpanded ? matchedCategoryCards.slice(0, categoryLimit) : matchedCategoryCards;
   const parentLabel = nodes.length > 1 ? nodes[nodes.length - 2].label : "all categories";
 
   const total = results.length;
@@ -275,41 +292,38 @@ export function PartSearchPage() {
   const partsLabel = (count: number) =>
     `${count.toLocaleString("en-US")} ${count === 1 ? "part" : "parts"}`;
 
-  // Same downloads as each ConnectED category level today, for the open level (prototype: the download is a stub).
-  const downloadMenu = (
-    <Dropdown
-      trigger={["click"]}
-      menu={{
-        items: [
-          {
-            key: "revit",
-            label: `Revit content (${partsLabel(results.length)})`,
-          },
-          { key: "itm", label: "Fabrication ITM content" },
-        ],
-        onClick: ({ key }) =>
-          message.info(
-            `Stub: ${key === "revit" ? "Revit" : "Fabrication ITM"} content for ${scopeLabel || "all parts"} would download.`,
-          ),
-      }}
-    >
-      <Button
-        size="large"
-        icon={<DownloadOutlined />}
-        disabled={results.length === 0}
-      >
-        Download <DownOutlined aria-hidden />
-      </Button>
-    </Dropdown>
+  // Same downloads as the ConnectED Product Catalog on hydra-dev (prototype: the download is a stub).
+  // Fabrication ITM is always the full ASC database, so it sits in the page header.
+  // Revit is the prebuilt zip of the open category level, so it sits next to the level name. It is the whole level:
+  // search and filters do not change it. There is no Revit zip for the whole catalog, so it shows only inside a category.
+  const levelPartCount = useMemo(
+    () => PART_SEARCH_PARTS.filter((p) => isPartInPath(p, validPath)).length,
+    [validPath],
   );
-  const download =
-    results.length === 0 ? (
-      <Tooltip title="No parts to download. Change the search or filters.">
-        <span>{downloadMenu}</span>
-      </Tooltip>
-    ) : (
-      downloadMenu
-    );
+  const download = (
+    <Button
+      size="large"
+      icon={<DownloadOutlined />}
+      onClick={() => message.info("Stub: the full ASC database (Fabrication ITM) would download.")}
+    >
+      Download Fabrication ITM content
+    </Button>
+  );
+  const revitDownload =
+    validPath.length > 0 ? (
+      // Link, as on hydra-dev: a lighter action next to the level name, so it does not compete with Back.
+      <Button
+        type="link"
+        icon={<DownloadOutlined />}
+        disabled={levelPartCount === 0}
+        onClick={() =>
+          message.info(`Stub: Revit content for ${scopeLabel} (${partsLabel(levelPartCount)}) would download.`)
+        }
+        style={{ flex: "none" }}
+      >
+        Download Revit content
+      </Button>
+    ) : null;
 
   const renderEmpty = () => {
     if (activeFilters > 0) {
@@ -441,7 +455,7 @@ export function PartSearchPage() {
     >
       {/* Figma Part Search - RSFC, "1.1 All matches, cards" (11415:27905). */}
       <Flex vertical gap={token.paddingLG} style={shellContentRailStyle}>
-        {/* Download is not in the Figma frame: it keeps the ConnectED Revit / ITM download for the open level. */}
+        {/* Download is not in the Figma frame: it keeps the ConnectED ITM download (Revit is next to the level name). */}
         <BomPageHeader
           title="Part Search"
           description="Find parts by category, figure number or keyword."
@@ -462,43 +476,64 @@ export function PartSearchPage() {
             </div>
           </div>
 
-          <Flex vertical gap={token.padding} style={{ flex: 1, minWidth: 0 }}>
+          <Flex vertical gap={token.paddingLG} style={{ flex: 1, minWidth: 0 }}>
             <Flex vertical gap={token.paddingXS} role="region" aria-label="Categories">
-              {/* Top level: "Browse by Categories". Inside a category: back one level, its name, and a way to start over. */}
-              <Flex align="center" justify="space-between" gap={token.marginSM} style={{ minHeight: token.controlHeightSM }}>
-                <Flex align="center" gap={token.marginXXS} style={{ minWidth: 0 }}>
-                  {validPath.length > 0 ? (
-                    <Tooltip title={`Back to ${parentLabel}`}>
-                      <Button
-                        type="text"
-                        size="small"
-                        icon={<ArrowLeftOutlined />}
-                        aria-label={`Back to ${parentLabel}`}
-                        onClick={() => goToPath(validPath.slice(0, -1))}
-                      />
-                    </Tooltip>
-                  ) : null}
-                  <Typography.Title
-                    level={2}
-                    ellipsis
-                    style={{ ...hydraTextStyleToReactCss(hydraTitleHeading5), margin: 0 }}
+              {/* Top level: "Browse by Categories". Inside a category: a Back button above (one level up; from the first level
+                  that is all categories), then the category's name. The path itself is in the page breadcrumb. */}
+              {validPath.length > 0 ? (
+                <div>
+                  <Button
+                    icon={<LeftOutlined />}
+                    aria-label={`Back to ${parentLabel}`}
+                    onClick={() => goToPath(validPath.slice(0, -1))}
                   >
-                    {scopeLabel || "Browse by Categories"}
-                  </Typography.Title>
-                </Flex>
-                {validPath.length > 0 ? (
-                  <Typography.Link onClick={() => goToPath([])} style={{ flex: "none" }}>
-                    All categories
-                  </Typography.Link>
+                    {validPath.length > 1 ? `Back to ${parentLabel}` : "Back"}
+                  </Button>
+                </div>
+              ) : null}
+              <Flex align="center" gap={token.marginSM} style={{ minHeight: token.controlHeight }}>
+                <Typography.Title
+                  level={2}
+                  style={{ ...hydraTextStyleToReactCss(hydraTitleHeading5), margin: 0, textWrap: "balance", flex: 1 }}
+                >
+                  {scopeLabel || "Browse by Categories"}
+                </Typography.Title>
+                {manyCategories ? (
+                  <AppSearchInput
+                    allowClear
+                    size="middle"
+                    aria-label="Filter categories"
+                    placeholder={`Filter ${categoryCards.length} categories`}
+                    value={categoryFilter}
+                    onChange={(event) => setCategoryFilter(event.target.value)}
+                    style={{ flex: "none", width: token.controlHeight * 8 }}
+                  />
                 ) : null}
+                {revitDownload}
               </Flex>
-              {categoryCards.length > 0 ? (
+              {shownCategoryCards.length > 0 ? (
                 <PartSearchCategoryCards
-                  cards={categoryCards}
+                  cards={shownCategoryCards}
                   onOpen={(id) => goToPath([...validPath, id])}
                 />
               ) : null}
+              {categoryQuery && matchedCategoryCards.length === 0 ? (
+                <Typography.Text style={{ color: token.colorTextSecondary }}>
+                  {`No category matches "${categoryFilter.trim()}". `}
+                  <Typography.Link onClick={() => setCategoryFilter("")}>Clear</Typography.Link>
+                </Typography.Text>
+              ) : null}
+              {collapsibleCategories ? (
+                <div>
+                  <Button type="link" style={{ paddingInline: 0 }} onClick={() => setCategoriesExpanded((open) => !open)}>
+                    {categoriesExpanded ? "Show fewer" : `Show all ${categoryCards.length} categories`}
+                  </Button>
+                </div>
+              ) : null}
             </Flex>
+
+            {/* A line between browsing categories and the parts list, so the two read as separate sections. */}
+            <Divider style={{ margin: 0 }} />
 
             {/* UX-007: card padding 0; toolbar, results and footer carry the spacing. */}
             <Card
@@ -515,6 +550,16 @@ export function PartSearchPage() {
                   borderBottom: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}`,
                 }}
               >
+                {/* What the list shows: the picked category path (or all parts) and how many parts match. */}
+                <Flex align="baseline" gap={token.marginXS} wrap="wrap" role="status" aria-live="polite">
+                  <Typography.Title
+                    level={3}
+                    style={{ ...hydraTextStyleToReactCss(hydraTitleHeading5), margin: 0, textWrap: "balance" }}
+                  >
+                    {nodes.length ? nodes.map((node) => node.label).join(" › ") : "All parts"}
+                  </Typography.Title>
+                  <Typography.Text style={{ color: token.colorTextSecondary }}>{partsLabel(total)}</Typography.Text>
+                </Flex>
                 {/* UX-001: 20 px between independent controls. UX-005: search input + primary Search button, 8 px apart. */}
                 <Flex align="center" gap={token.paddingMD}>
                   <Flex role="search" align="center" gap={token.paddingXS} style={{ flex: 1, minWidth: 0 }}>
