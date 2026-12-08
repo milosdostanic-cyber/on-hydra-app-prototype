@@ -1237,3 +1237,60 @@ Milos: the "RSFC Option Card" (8017:11748) must be in the repo with the correct 
   - Checked at 1440×970 on the top level, Flow Control, Pipe Joining, Fire Protection and Support Systems: every name is on 1 or 2 lines. "Fire Protection and Fabrication Products" gets 228 px, "Industrial Valves, Actuation and Controls" 240 px. `tsc -b` passes. No new console errors.
   - Part cards are not changed yet (the artifact also has part card options D and E).
   - Not committed.
+- 15.67 update 18 (8 Dec 2026): Update 17 committed (27650be). Then the Part Search results card got a header, and the categories got a clear break from the results.
+  - The results card now starts with what the list shows: the picked category path, such as "Pipe Joining Systems › Grooved", or "All parts" when no category is picked. Next to it is the number of parts that match, with search and filters applied ("20 parts").
+  - Between the category tiles and the results card there is a divider line, and the gap is now 24 px (was 16).
+  - Checked at 1440×970 on the top level ("All parts, 48 parts"), Fire Protection, Pipe Joining › Grooved, and Flow Control with a search. No console errors. `tsc -b` passes.
+  - Not committed.
+- 15.67 update 19 (8 Dec 2026): Part Search category navigation. Milos tested the interactive prototype "Part Search: category navigation prototype" (https://claude.ai/artifact/UdLybJK3RTFmNsS5U35gCe) and chose option A: a Back button. No path inside the section, because the page breadcrumb already shows it.
+  - The small arrow button and the "All categories" link are gone. Inside a category there is now a default Button with a left chevron, then the category name. On the first level it says "Back" and goes to all categories; deeper it says "Back to <parent>" and goes one level up.
+  - Checked at 1440×970: Pipe Joining › Grooved → "Back to Pipe Joining Systems" → Pipe Joining → "Back" → all categories. No console errors. `tsc -b` passes.
+  - Update 18 and this change are not committed.
+- 15.67 update 20 (8 Dec 2026): Category counts checked on the public sites (asc-es.com/products and Connect Portal, 8 Dec). ConnectED dev was not checked: it needs a sign-in in the browser pane.
+  - asc-es.com has 5 top categories and 22 at level 2 (at most 8 under one parent: Fire Protection & Fabrication Products). The biggest level 3 lists are Industrial Valves, Actuation, & Controls (27), Commercial & Residential Valves (17) and Pipe Hangers & Supports (13). The biggest level 4 list found is Anvil-Strut Channel & Accessories (17). The site allows 5 levels (categoryLvl0 to Lvl4). No level 5 was found in the branches checked. Level 4 was checked only on the big branches.
+  - Connect Portal has the same tree (5 top categories, SKU-level counts). Its left menu shows only the first 10 values.
+  - Part Cross-Reference uses a different, flat list of 42 categories.
+  - Impact: the "many subcategories" case from update 19 is real. One row can hold up to 27 tiles.
+- 15.67 update 21 (8 Dec 2026): Category depth compared (checked in Chrome on Pipe Joining Systems → Grooved → Fittings → Grooved Fittings).
+  - ConnectED dev (Hydra Part Search): 4 category levels, then the parts table. URL names them product line → product group → product category → product subcategory.
+  - asc-es.com: the same 4 levels, then products (Grooved Fittings has no child tiles).
+  - Connect Portal: the same 4 levels; on the 4th level the tiles are figures (65EES Pipe Clamp…), then SKUs.
+  - Repo prototype (`PART_SEARCH_TREE`): only 3 levels (Pipe Joining → Grooved → Fittings). It is one level short.
+  - Confluence PRD 2448916482 v2 only says "keep the current categories at the top, with the parent/child structure". It names no number of levels. Read as: keep the 4 levels ConnectED has today.
+  - Follow-up: add a 4th level to the demo tree and check the tiles, breadcrumb and Back on it.
+- 15.67 update 20 (8 Dec 2026): Part Search many-subcategories case, as in the prototype (Milos said "Da, ubaci").
+  - A level with more than 8 subcategories shows the first 2 rows (8 tiles) and a "Show all N categories" link button under them; open, it says "Show fewer".
+  - The same levels get a "Filter N categories" field to the right of the category name. It matches names and also finds hidden tiles. No match shows "No category matches "…". Clear".
+  - Filter and "Show all" reset when the user moves to another level.
+  - Checked at 1440×970 with 24 test subcategories added for a moment to Pipe Hangers and Supports, then removed (demo data is unchanged): 8 tiles, then 24, all names on 1–2 lines; "clamp" leaves 3 tiles; "clampzz" shows the no-match line. `tsc -b` passes.
+  - Today's demo tree has at most 3 subcategories on a level, so in the normal demo nothing of this shows. The real maximum is still unknown.
+  - Not committed (updates 18–20).
+- 15.67 update 21 (8 Dec 2026): Category depth in ConnectED, checked in the code (`ooden-tech/on-hydra-app`, branch develop, read 8 Dec). The database has 4 levels: ProductFamily (1st), ProductGroup (2nd), ProductCategory (3rd) and ProductSubcategory (4th). The levels come from the PIM "Web Classification" path. Family and group are required. Category and subcategory can be empty ("a missing lower level stays null"). A part can be linked to a group, a category or a subcategory. The Content and Submittal Part Search routes already cover all 4 levels and a part page under each level. Suggestion for Milos, not yet confirmed: design for up to 4 levels with one pattern (tiles while there is a lower level, then only parts), so no level count is hard-coded.
+- 15.67 update 22 (8 Dec 2026): Category levels checked live on ConnectED dev in Chrome (project SEIS-482, Part Search). The landing page shows level 1 (family card) and level 2 (group chips) together, so it looks like 2 levels. Clicks from there to the parts list:
+  - 1 click: Fire Protection › Grooved Products opens the part list right away.
+  - 2 clicks: Support Systems › Seismic Bracing has 3 categories, then parts. The same holds for Fire Protection › Pipe Fittings.
+  - 3 clicks (the most): Pipe Joining Systems › Grooved › Fittings (8 subcategories) › Gruvlok Grooved Fittings, then parts.
+  - So dev uses all 4 levels, but not on every branch. Our prototype tree has 3 levels.
+- 15.67 update 23 (8 Dec 2026): Every group chip on the ConnectED dev Part Search landing was clicked (project SEIS-482, 21 chips). 20 open a table of categories (columns Name, Description, Part Count), not parts. Only Fire Protection › Grooved Products (1 part) opens the part list right away (columns Name, Figure Number, Description). The two tables look alike, which is easy to misread as "chip → parts". Usual path: chip → category table → part table → part. Deeper case: Grooved › Fittings opens one more table (8 subcategories) before the parts. The walk stopped here at Milos's request, so not every category was opened.
+- 15.67 update 24 (8 Dec 2026): Part Search Download menu now matches the ConnectED Product Catalog on hydra-dev (`ooden-tech/on-hydra-app`, develop, read 8 Dec: `useLevelFigureDownload`, `DownloadASCDatabaseButton`, `ProductLevelHeader`).
+  - hydra-dev: "Download all Revit Content" downloads the prebuilt RFA + TXT zip of the open level (family, group, category or subcategory). Search and filters do not change it. The catalog landing page has no catalog-wide Revit download. "Download Fabrication ITM Content" is always the full `ASC-Database.zip`.
+  - Prototype (`PartSearchPage.tsx`): with no category open, the menu shows only "Fabrication ITM content · Full ASC database". Inside a category it shows "Revit content: <level> · N parts" (all parts of the level, without search or filters) and the ITM item. The button is never disabled, because ITM is always available. Both items are still stubs.
+  - Checked in the browser on `/projects/1/catalog` (top: ITM only) and `?path=flow-control` (Revit content: Flow Control · 10 parts, plus ITM). Typecheck passes and the console shows no errors. Not committed.
+  - Open question for Loza, only if needed: should Part Search download only the filtered parts? hydra-dev cannot do that today.
+- 15.67 update 25 (8 Dec 2026): Milos did not want the grey side text ("10 parts", "Full ASC database") in the Download menu, so the dropdown is gone. Each download now sits where its scope is clear:
+  - The page header has one button, "Download Fabrication ITM content". It is always the full ASC database and shows on every level.
+  - Inside a category, a "Download Revit content" button sits at the right of the level name, next to Back. It downloads the whole open level, so search and filters do not change it. It is disabled when the level has no parts. It does not show on the top level, because hydra-dev has no catalog-wide Revit zip. This matches hydra-dev, where `ProductLevelHeader` puts the Revit download next to the level title.
+  - Checked at 1440×970 on `/projects/1/catalog` (ITM only) and `?path=flow-control` (both buttons). `tsc -b` passes and the console shows no errors. Both downloads are still stubs. Not committed.
+- 15.67 update 26 (8 Dec 2026): Part Search button types follow how important each action is, not one type for all:
+  - Primary: only "Search", the main action of the page.
+  - Default: "Download Fabrication ITM content" in the page header, and "Back" next to the level name.
+  - Link: "Download Revit content" next to the level name (as on hydra-dev, where `ProductLevelHeader` uses `type="link"` for it), plus "Show all N categories" and "Clear all". This keeps the Revit download from competing with Back.
+  - Checked at 1440×970 on `?path=flow-control`. `tsc -b` passes and the console shows no errors. Not committed.
+- 15.67 update 27 (8 Dec 2026): The Back button in Part Search now sits above the category name instead of to the left of it (Milos's request). The name row below keeps the "Filter N categories" field and the "Download Revit content" link on the right. Checked on `?path=flow-control`; `tsc -b` passes and the console shows no errors. Not committed (updates 24–27).
+- 15.67 update 28 (8 Dec 2026): Part Search demo tree filled in with real categories, parts and photos (Milos: "Dopuni podkategorije … sa adekvatnim delovima i slikama"). Plan: `Documents/plans/2026-12-08-part-search-real-category-tree-plan.md`.
+  - Same 4 top categories. Under them, every group and category from asc-es.com/products (read in the browser on 8 Dec; ConnectED builds from the same PIM tree): Flow Control 2 groups, Pipe Joining 7, Fire Protection 9, Support Systems 3. Names use "and" for "&", as ConnectED does.
+  - The 4th level is added only under Pipe Joining › Grooved (Fittings 7, Pipe Connections 8, Flow Controls 6, Tools 1), as on dev. Fire › Sprinklers › Standard Response is kept from dev (asc-es has no Sprinklers group). "Coated Products" is left out (a page on asc-es, not a product).
+  - Result: 157 categories, 130 leaf categories, 163 parts. The 48 old parts moved to their real categories; 115 new parts are the first product asc-es lists in each empty category, with the asc-es brand and photo (115 new files in `public/assets/catalog/part-search/`). Origin, material, product type and size stay demo values (53 product types now).
+  - Edge cases the tree now shows: 27 categories under Industrial Valves ("Show all 27 categories"), 9 groups under Fire Protection, a group with 1 category (Grooved › Tools), groups with no categories (Fire › O-Lets, Flexible Pipe and Loops). 78FP and FTV sit in two categories, as on asc-es.
+  - Verified: `npx tsc -b` passes. In the browser at 1440×970: all 162 photo files load, every category resolves a tile photo, every part sits on a leaf, no duplicate part ids; Industrial Valves, Fire Protection, Grooved › Fittings › Grooved Fittings with "Back to Fittings", Grooved › Tools; no console errors. Not committed.
+  - Open: Performance Products and FPP are still not in the tree (suggestion only). The Product type filter now lists 53 values; check if that list needs a search or "Show more".
