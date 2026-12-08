@@ -1222,3 +1222,18 @@ Milos: the "RSFC Option Card" (8017:11748) must be in the repo with the correct 
     - The table view works.
     - No console errors. `tsc -b` passes.
   - Not committed.
+- 15.67 update 16 (8 Dec 2026): Part Search category tiles tuned for 1-line and 2-line names.
+  - The photo is now 64 px (was 83), so the name has about 120 px on a 211 px tile at 1440.
+  - The name is Base/Medium, up to 2 lines, with `text-wrap: balance` and a tooltip when it is cut.
+  - The part count is Small.
+  - The name always sits at the top and the count at the bottom, so tiles with 1-line and 2-line names line up in a row.
+  - Checked at 1440×970 on the top level, Flow Control and Fire Protection. `tsc -b` passes.
+  - Very long names ("Industrial Valves, Actuation and Controls") still end in an ellipsis.
+  - Not committed.
+- 15.67 update 17 (8 Dec 2026): Part Search category tiles redesigned, as Milos chose them in the design artifact "Part Search: category tile options" (https://claude.ai/artifact/129GxFhoNEisReUWmLm9HB). This replaces the tiles from update 16.
+  - Each tile has a square 60 × 60 photo touching the left, top and bottom edges, the full name in Base/Medium, and a chevron on the right. The tile is 62 px high.
+  - The part count is no longer on the tile. Milos agreed it is not needed there: the filters and the results footer already show counts.
+  - Names are never cut and never take 3 lines. Tiles in a row share its width equally. When a name would need 3 lines, that tile gets the smallest width that keeps it on 2 (measured from the text with the Barlow font, rounded to 4 px), and the other tiles share what is left. A short last row keeps the same tile width as a full row.
+  - Checked at 1440×970 on the top level, Flow Control, Pipe Joining, Fire Protection and Support Systems: every name is on 1 or 2 lines. "Fire Protection and Fabrication Products" gets 228 px, "Industrial Valves, Actuation and Controls" 240 px. `tsc -b` passes. No new console errors.
+  - Part cards are not changed yet (the artifact also has part card options D and E).
+  - Not committed.
