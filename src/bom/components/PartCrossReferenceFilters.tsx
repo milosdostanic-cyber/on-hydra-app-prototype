@@ -174,9 +174,13 @@ function FilterSelect({
             <Flex align="center" gap={token.marginXS} style={{ minWidth: 0 }}>
               {/* Shows the state only; the option row handles the click and the keyboard. */}
               <Checkbox checked={checked} disabled={disabled} tabIndex={-1} aria-hidden style={{ pointerEvents: 'none' }} />
-              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={String(option.label)}>
+              {/* Long labels end in an ellipsis; the tooltip shows the full text only when the label is cut (AC-6). */}
+              <Typography.Text
+                ellipsis={{ tooltip: { title: String(option.label), placement: 'right' } }}
+                style={{ flex: 1, minWidth: 0, color: 'inherit' }}
+              >
                 {option.label}
-              </span>
+              </Typography.Text>
               {count !== undefined ? (
                 <span style={{ ...baseText, color: disabled ? token.colorTextDisabled : token.colorTextTertiary, fontVariantNumeric: 'tabular-nums' }}>
                   {count}

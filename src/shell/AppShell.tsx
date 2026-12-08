@@ -33,6 +33,7 @@ export function AppShell() {
     () =>
       buildAppBreadcrumbItems({
         pathname: location.pathname,
+        search: location.search,
         projectId: params.projectId,
         constructionProjectId:
           params.constructionProjectId ??
@@ -44,6 +45,7 @@ export function AppShell() {
       }),
     [
       location.pathname,
+      location.search,
       locationState.swapRowId,
       locationState.swapSource?.partNumber,
       params.projectId,

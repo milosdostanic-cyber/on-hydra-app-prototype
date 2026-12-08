@@ -18,6 +18,8 @@ type BreadcrumbSeg = { label: string; to?: string };
 
 type BuildArgs = {
   pathname: string;
+  /** Query string of the current URL. Part Search reads its category levels from it. */
+  search?: string;
   projectId?: string;
   constructionProjectId?: string;
   partId?: string;
@@ -136,7 +138,7 @@ export function buildAppBreadcrumbItems(a: BuildArgs): BreadcrumbProps['items'] 
   }
 
   if (pathname.startsWith('/projects') && projectId) {
-    const catalogCrumbs = buildProductCatalogBreadcrumbSegments(pathname, projectId);
+    const catalogCrumbs = buildProductCatalogBreadcrumbSegments(pathname, projectId, a.search);
     if (catalogCrumbs) {
       return toItems(catalogCrumbs);
     }

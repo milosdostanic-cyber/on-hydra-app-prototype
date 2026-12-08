@@ -67,6 +67,33 @@ const FILTER_LABELS: Array<{ key: keyof CrossReferenceFilters; prefix: string; f
   { key: 'brands', prefix: 'Brand' },
 ];
 
+/** URL key per filter, one repeated key per picked value (BOM-436 AC-9), e.g. `?brand=Gruvlok&brand=Anvil&size=2`. */
+const FILTER_PARAMS: Record<keyof CrossReferenceFilters, string> = {
+  matchTypes: 'matchType',
+  brands: 'brand',
+  origins: 'origin',
+  productTypes: 'productType',
+  sizes: 'size',
+};
+
+function readFiltersFromParams(params: URLSearchParams): CrossReferenceFilters {
+  const read = (key: keyof CrossReferenceFilters) => [...new Set(params.getAll(FILTER_PARAMS[key]).filter(Boolean))];
+  return {
+    matchTypes: read('matchTypes') as CrossReferenceFilters['matchTypes'],
+    brands: read('brands'),
+    origins: read('origins') as CrossReferenceFilters['origins'],
+    productTypes: read('productTypes'),
+    sizes: read('sizes'),
+  };
+}
+
+function writeFiltersToParams(params: URLSearchParams, filters: CrossReferenceFilters) {
+  (Object.keys(FILTER_PARAMS) as Array<keyof CrossReferenceFilters>).forEach((key) => {
+    params.delete(FILTER_PARAMS[key]);
+    (filters[key] as string[]).forEach((value) => params.append(FILTER_PARAMS[key], value));
+  });
+}
+
 /** Browse or search competitor parts to find mapped RSFC replacements. */
 export function BomPartCrossReferencePage() {
   const { token } = theme.useToken();
@@ -75,7 +102,8 @@ export function BomPartCrossReferencePage() {
   const [query, setQuery] = useState(params.get('q') ?? '');
   const [category, setCategory] = useState(params.get('category') ?? ALL_CATEGORIES);
   const [submitted, setSubmitted] = useState({ q: query.trim(), category });
-  const [filters, setFilters] = useState<CrossReferenceFilters>(EMPTY_CROSS_REFERENCE_FILTERS);
+  // The URL is the only source of the applied filters, so reload, a shared link and Back restore them (AC-9).
+  const filters = useMemo(() => readFiltersFromParams(params), [params]);
   const [phase, setPhase] = useState<Phase>('loading');
   const [page, setPage] = useState(1);
   const [view, setView] = useState<ResultsView>('cards');
@@ -123,7 +151,7 @@ export function BomPartCrossReferencePage() {
   }, [page, submitted, filters, view]);
 
   const syncParams = useCallback(
-    (q: string, cat: string) => {
+    (q: string, cat: string, nextFilters?: CrossReferenceFilters) => {
       setParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -133,6 +161,8 @@ export function BomPartCrossReferencePage() {
           else next.set('category', cat);
           next.delete('dir');
           next.delete('start');
+          // One update for search and filters: two `setParams` calls in a row would overwrite each other.
+          if (nextFilters) writeFiltersToParams(next, nextFilters);
           return next;
         },
         { replace: true },
@@ -166,6 +196,20 @@ export function BomPartCrossReferencePage() {
     runSearch(submitted.q, next);
   };
 
+  const setFilters = useCallback(
+    (next: CrossReferenceFilters) => {
+      setParams(
+        (prev) => {
+          const nextParams = new URLSearchParams(prev);
+          writeFiltersToParams(nextParams, next);
+          return nextParams;
+        },
+        { replace: true },
+      );
+    },
+    [setParams],
+  );
+
   const clearFilters = () => {
     setFilters(EMPTY_CROSS_REFERENCE_FILTERS);
     setPage(1);
@@ -175,9 +219,8 @@ export function BomPartCrossReferencePage() {
     window.clearTimeout(timer.current);
     setQuery('');
     setCategory(ALL_CATEGORIES);
-    setFilters(EMPTY_CROSS_REFERENCE_FILTERS);
     setPage(1);
-    syncParams('', ALL_CATEGORIES);
+    syncParams('', ALL_CATEGORIES, EMPTY_CROSS_REFERENCE_FILTERS);
     setSubmitted({ q: '', category: ALL_CATEGORIES });
     setPhase('results');
   };
