@@ -2,6 +2,7 @@ import {
   catalogPartByKey,
   type CatalogPartRow,
 } from '../catalog/catalogDemoData';
+import { partSearchCatalogRowByKey } from '../catalog/partSearch/partSearchCatalog.demo';
 import { initialWorkspaceRowsForBomProject, mockBomProjects } from '../bom/data/mockData';
 import type { BomItem } from '../bom/data/types';
 import { projectTitleById } from '../shell/projectSeed';
@@ -197,5 +198,5 @@ export function searchAll(query: string): UnifiedResultRow[] {
 }
 
 export function unifiedPartByKey(partKey: string): CatalogPartRow | undefined {
-  return catalogPartByKey(partKey);
+  return catalogPartByKey(partKey) ?? partSearchCatalogRowByKey(partKey);
 }

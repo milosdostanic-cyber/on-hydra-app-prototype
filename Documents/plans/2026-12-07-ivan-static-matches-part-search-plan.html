@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan: Static matches + Part Search (Ivan, 7. dec 2026)</title>
+<style>
+  :root {
+    --text: rgba(0,0,0,.88); --text-2: rgba(0,0,0,.65); --text-3: rgba(0,0,0,.62);
+    --border: #d9d9d9; --border-2: #f0f0f0; --bg: #f5f5f5; --card: #fff;
+    --primary: #1d5f99; --primary-bg: #e8f1f9;
+    --green: #135200; --green-bg: #f6ffed; --gold: #874d00; --gold-bg: #fffbe6;
+    --red: #cf1322; --red-bg: #fff1f0; --purple: #531dab; --purple-bg: #f9f0ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.6 Barlow, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 28px; line-height: 1.25; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 40px 0 12px; }
+  h3 { font-size: 16px; margin: 0 0 8px; }
+  p { margin: 0 0 8px; }
+  a { color: var(--primary); }
+  .sub { color: var(--text-2); margin-bottom: 24px; }
+  .card { background: var(--card); border: 1px solid var(--border-2); border-radius: 8px; padding: 20px 24px; margin-bottom: 16px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } }
+  .tag { display: inline-block; font-size: 12px; line-height: 20px; padding: 0 8px; border-radius: 4px; font-weight: 500; white-space: nowrap; }
+  .t-red { color: var(--red); background: var(--red-bg); }
+  .t-gold { color: var(--gold); background: var(--gold-bg); }
+  .t-green { color: var(--green); background: var(--green-bg); }
+  .t-blue { color: var(--primary); background: var(--primary-bg); }
+  .t-purple { color: var(--purple); background: var(--purple-bg); }
+  .muted { color: var(--text-3); font-size: 13px; }
+  ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 12px 0 12px 44px; border-top: 1px solid var(--border-2); }
+  ol.steps > li:first-child { border-top: 0; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 12px; width: 28px; height: 28px; border-radius: 50%; background: var(--primary-bg); color: var(--primary); font-weight: 600; text-align: center; line-height: 28px; }
+  ol.steps > li b { display: block; }
+  ul { margin: 4px 0 0; padding-left: 20px; }
+  li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border-2); vertical-align: top; }
+  th { color: var(--text-2); font-weight: 600; background: #fafafa; }
+  .src { font-size: 12px; color: var(--text-3); }
+  .callout { border: 1px solid #c3d9ee; background: var(--primary-bg); padding: 12px 16px; border-radius: 8px; margin: 12px 0; }
+  .callout.warn { border-color: #ffe58f; background: var(--gold-bg); }
+  .timeline { display: grid; grid-template-columns: 120px 1fr; gap: 0; }
+  .timeline div { padding: 10px 0; border-top: 1px solid var(--border-2); }
+  .timeline .d { font-weight: 600; color: var(--primary); }
+  code { font-size: 12px; background: #f5f5f5; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Plan: Static part matches + Part Search e-commerce</h1>
+<p class="sub">Šta konkretno treba uraditi posle sastanka sa Ivanom (Lozom), ponedjeljak 7. decembar 2026.</p>
+
+<div class="card">
+  <h2 style="margin:0 0 8px;font-size:16px">Izvori</h2>
+  <ul>
+    <li><b>Granola:</b> „Loza &amp; Milos“, 7. dec, 11:00. Pročitani su sažetak i 12 screenshotova sa share-a. Transkript nije dostupan na tvom Granola planu.</li>
+    <li><b>Discord:</b> Ivanova DM poruka u 11:39 sa dva zadatka. Pročitana je sa screenshota u Granoli (11:44). Ostale poruke u tom razgovoru su privatne i ne ulaze u plan.</li>
+    <li><b>Jira:</b> <a href="https://ooden.atlassian.net/browse/BOM-436">BOM-436</a> „Filter static part matches with grid and list views“. Story je u epicu BOM-434, nalazi se u RSFC Sprintu 48 (7–20. dec), vrijedi 2 SP i dodijeljen je Sofiji.</li>
+    <li><b>Confluence PRD:</b> <a href="https://ooden.atlassian.net/wiki/spaces/Hydra/pages/2448916482/Part+Search+E-Commerce+Style+Filtering">Part Search E-Commerce Style Filtering</a>. Ivan ga je ažurirao jutros u 08:28.</li>
+  </ul>
+</div>
+
+<h2>Šta je Ivan tražio</h2>
+<div class="grid2">
+  <div class="card">
+    <span class="tag t-red">1 · Prvo, blokira sprint</span>
+    <h3 style="margin-top:8px">Figma canvas za static part matches filtering</h3>
+    <p>Canvas pokriva sve što prototip već ima za static matches listing page: grid i list view, paginaciju, filtere, search bar i iteme. Linkove canvasa treba staviti u Jira tiket BOM-436.</p>
+    <p class="muted">Zašto prvo: u BOM-436 piše „Design: TBA, owner Milos Dostanic“. Definition of Ready traži linkovane Figma frameove, pa Sofija bez njih ne može krenuti u ovom sprintu.</p>
+  </div>
+  <div class="card">
+    <span class="tag t-gold">2 · Odmah posle</span>
+    <h3 style="margin-top:8px">Part Search e-commerce: prvo prototip, pa canvas</h3>
+    <p>Prototip se pravi po PRD-u „Part Search E-Commerce Style Filtering“, a Figma canvas tek kad prototip bude gotov. Ivanovim riječima, to je „part catalog ecommerce feel“.</p>
+    <p class="muted">Kao referencu ste na sastanku gledali Connect Portal: kategoriju Grooved (69 proizvoda), stranicu FP7450 i postojeći Part Cross-Reference.</p>
+  </div>
+</div>
+
+<h2>Zadatak 1: Figma canvas za BOM-436</h2>
+
+<div class="card">
+  <h3>1a. Prvo uskladi prototip sa kriterijima iz BOM-436</h3>
+  <p>Prototip je referenca dok Figma ne bude linkovana. Zato canvas mora prikazati isto ponašanje kao story, a ne staro.</p>
+  <table>
+    <tr><th style="width:90px">AC</th><th>Šta traži</th><th style="width:110px">Prototip danas</th><th>Šta uraditi</th></tr>
+    <tr><td>AC-0, AC-1</td><td>Sve se prikazuje odmah, 20 po strani, a dole piše „Showing 1–20 of 25 results“</td><td><span class="tag t-green">Ima</span></td><td>—</td></tr>
+    <tr><td>AC-2</td><td>Dropdown za kategoriju pored searcha</td><td><span class="tag t-green">Ima</span></td><td>—</td></tr>
+    <tr><td>AC-3</td><td>Grid i list view; lista ima kolone Description, Brand, Part identifier, Match type i Matches</td><td><span class="tag t-green">Ima</span></td><td>—</td></tr>
+    <tr><td>AC-5</td><td>Pored svake vrijednosti stoji broj itema. <b>Drugi primijenjeni filteri ne mijenjaju taj broj.</b></td><td><span class="tag t-gold">Drugačije</span></td><td>U prototipu se broj mijenja s drugim filterima, kao u e-commerce shopovima, a vrijednosti sa 0 su disabled. Pitaj Ivana koje pravilo važi (pitanje 1) i uskladi prototip i Figmu.</td></tr>
+    <tr><td>AC-6</td><td>Search i checkbox u dropdownu, broj desno, ellipsis sa <b>tooltipom</b>, a vrijednosti se učitavaju na scroll</td><td><span class="tag t-gold">Djelimično</span></td><td>Pravi antd <code>Tooltip</code> umjesto <code>title</code>. Učitavanje na scroll danas ima samo Size, a AC ga traži za svaki filter (pitanje 2).</td></tr>
+    <tr><td>AC-7, AC-8</td><td>Pillovi ispod searcha, „Clear all“ u pillovima i u sidebaru</td><td><span class="tag t-green">Ima</span></td><td>—</td></tr>
+    <tr><td>AC-9</td><td>Filteri su u URL-u i ostaju posle reloada, share-a i back-a</td><td><span class="tag t-red">Nema</span></td><td>U URL-u su danas samo <code>q</code> i <code>category</code>. Dodaj matchTypes, brands, productTypes, origins i sizes u search params.</td></tr>
+    <tr><td>AC-10</td><td>Postojeći empty state</td><td><span class="tag t-green">Ima</span></td><td>—</td></tr>
+    <tr><td>AC-11</td><td>CRM stranica ima isti layout i ponašanje</td><td><span class="tag t-red">Nema</span></td><td>CRM iframe varijanta je otvorena još od 11. novembra. Treba bar jedan frame za CRM (pitanje 3).</td></tr>
+  </table>
+</div>
+
+<div class="card">
+  <h3>1b. Frameovi koje canvas mora imati</h3>
+  <p>BOM-436 izričito traži grid view, list view i otvoren filter dropdown. Ostali frameovi pokrivaju preostale AC, da dev ne mora pogađati.</p>
+  <ol class="steps">
+    <li><b>Grid view, početno stanje (AC-0, AC-1)</b>Sve je izlistano, nema filtera, „Filters“ bez broja, footer „Showing 1–20 of N results“ i pager.</li>
+    <li><b>List view (AC-3)</b>Isti rezultati u tabeli sa 5 kolona iz AC-3.</li>
+    <li><b>Otvoren filter dropdown (AC-5, AC-6)</b>Search polje, checkboxovi, broj desno, jedan dugačak label sa ellipsisom i tooltipom, red „Loading more…“ na dnu i vrijednost sa 0 rezultata (ako ostaje disabled).</li>
+    <li><b>Primijenjeni filteri (AC-5, AC-7, AC-8)</b>„Filters (2)“, „Clear all“ u sidebaru, pillovi ispod searcha i brojevi u karticama tipa „1 of 4 options“.</li>
+    <li><b>Empty state zbog filtera (AC-10)</b>Postojeći empty state sa „Clear all“.</li>
+    <li><b>Loading</b>Skeleton kartica dok se učitava (prototip ga već ima).</li>
+    <li><b>CRM stranica (AC-11)</b>Isti layout u CRM iframeu, a ako je iframe uzak, filteri se prikazuju drugačije.</li>
+  </ol>
+  <div class="callout warn">
+    <b>Gdje:</b> BOM - RSFC (<code>Ht3Up5MlRAKjK7eCuAy05L</code>), stranica Concepts, sekcija „Part Cross-Reference · Current prototype“ (<code>7926:22050</code>). Postojećih 13 ekrana je iz 25. novembra i imaju stari filter panel. Ne pravi novu sekciju, nego <b>ažuriraj te ekrane</b> na multi-select dropdown filtere iz commita <code>f123177</code>. Pravila su UX-015 (auto layout, DS instance i tokeni) i UX-014 za overlay.
+  </div>
+</div>
+
+<div class="card">
+  <h3>1c. Predaja</h3>
+  <ol class="steps">
+    <li><b>Linkovi u BOM-436</b>U sekciji „Design“ zamijeni „TBA“ linkovima na frameove 1–7, sa po jednim redom šta frame pokazuje.</li>
+    <li><b>Javi Ivanu i Sofiji na Discordu</b>Pošalji link na BOM-436 i spisak onoga što se promijenilo u odnosu na prototip (AC-5 i AC-9, ako ih promijeniš).</li>
+  </ol>
+</div>
+
+<h2>Zadatak 2: Part Search e-commerce prototip</h2>
+
+<div class="card">
+  <h3>Šta PRD kaže (V1, jedan sprint, dizajn i implementacija zajedno)</h3>
+  <ul>
+    <li>Ista funkcionalnost kao danas, drugačiji raspored i filteri: <b>filter panel lijevo, paginirana lista desno</b>.</li>
+    <li>Kategorije ostaju gore, sa parent/child strukturom, i mogu biti kartice. Svaki izbor sužava rezultate.</li>
+    <li>Samo postojeći podaci, uključujući static matches. Nema novih zavisnosti.</li>
+    <li>Filteri su <b>multi-select sa brojem</b> pored svake vrijednosti i čuvaju se u <b>URL search params</b>.</li>
+    <li>Atributi filtera su dinamični i bira ih engineer kad vidi koja PIM polja postoje za dijelove.</li>
+    <li>Treba biti blizu Connect Portala, ali bolje od njega. Poznat problem tamo: top-level kategorija ostane izabrana i ne može se poništiti.</li>
+    <li><b>Van scopea:</b> navigacija po sistemima (poseban PRD, mockupi idući sprint).</li>
+    <li>Isti filteri dolaze i na početnu stranicu static matches, što pokriva Zadatak 1.</li>
+  </ul>
+  <p class="src">Sa sastanka: kartica dijela ima figure number, sliku, naziv, opis sa ellipsisom i brend. Kategorija → potkategorija → dijelovi. Stranica mora biti jasna sama po sebi.</p>
+</div>
+
+<div class="card">
+  <h3>Koraci</h3>
+  <ol class="steps">
+    <li><b>Kratak plan u <code>Documents/plans/</code></b>Pravilo repoa je da nema koda bez scoped plana. Prvo pogledaj postojeće ekrane Part Searcha: <code>/search/results</code> (<code>UnifiedSearchResultsPage</code>), <code>/projects/:id/catalog</code> (<code>ProductCatalogContent</code>) i <code>CategoryAllPartsPage</code>. Izaberi jedan kao bazu, a ostale ne diraj.</li>
+    <li><b>Ponovo iskoristi filtere iz BOM-436</b>Tehnička napomena u BOM-436 kaže da filter dropdown i pillove treba praviti tako da ih katalog kasnije koristi. Koristi <code>PartCrossReferenceFilters</code> i iste pillove, ne pravi nove.</li>
+    <li><b>Kategorije gore</b>Kartice parent kategorija, pa potkategorije sa brojem (npr. Grooved → Fittings 38, Pipe Connections 31). Izbor se vidi kao pill i može se poništiti, što popravlja problem iz Connect Portala.</li>
+    <li><b>Filteri lijevo</b>Za prototip: Brand, Source (Domestic / Global), Material, Finish, Size i Regulatory references. Sve iz postojećih PIM podataka. Na stranici napiši da je spisak privremen dok engineer ne potvrdi polja.</li>
+    <li><b>Lista desno</b>Grid kartica (slika, figure number, naziv, opis u 2 reda, brend), toggle za list view i paginacija.</li>
+    <li><b>Tvoje odluke iz PRD-a</b>Page size i sort, i da li ostaviti mjesto za sisteme (vidi predloge ispod). Odgovore upiši u PRD, gdje sad stoji „@Milos Dostanic“.</li>
+    <li><b>Pokaži Ivanu, pa Figma canvas</b>Tek kad Ivan odobri prototip, prenesi ga u Figmu. Potrebno je i odobrenje Jamesa (PRD: zavisnosti).</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h3>Predlozi za odluke koje PRD ostavlja tebi <span class="tag t-purple">prijedlog</span></h3>
+  <table>
+    <tr><th style="width:200px">Pitanje</th><th>Prijedlog</th></tr>
+    <tr><td>Page size</td><td>24 u gridu (deljivo sa 2, 3 i 4 kolone), 20 u listi, isto kao static matches. Ili svuda 20, radi jednostavnosti.</td></tr>
+    <tr><td>Sort</td><td>Relevance (default kad postoji search), Name A–Z i Figure number. U BOM-436 je sort van scopea, pa ga u V1 ne mora biti.</td></tr>
+    <tr><td>Mjesto za sisteme</td><td>Da. Kategorije su ionako tabovi ili kartice gore, pa „Systems“ kasnije može biti drugi ulaz u istom redu, bez mijenjanja filter panela.</td></tr>
+  </table>
+</div>
+
+<h2>Pitanja za Ivana</h2>
+<div class="card">
+  <ol class="steps">
+    <li><b>Brojevi u filterima (AC-5)</b>AC kaže da drugi filteri ne mijenjaju broj. Prototip ga mijenja i disabluje vrijednosti sa 0, kao shopovi. Šta da bude u Figmi?</li>
+    <li><b>Učitavanje na scroll</b>Za svaki filter, kako piše AC-6, ili samo za Size, koji može imati hiljade vrijednosti?</li>
+    <li><b>CRM stranica (AC-11)</b>Koliko je širok iframe u Dynamics 365? Da li treba poseban frame za uzak prikaz filtera?</li>
+    <li><b>Part Search baza</b>Da li prototip gradim na postojećoj Part Search stranici (One Part Search sa featured parts) ili na katalogu kategorija?</li>
+    <li><b>Brand u static matches</b>Brand filter sad čita brend RSFC dijela, ne konkurenta. Da li je to potvrđeno?</li>
+  </ol>
+</div>
+
+<h2>Redoslijed</h2>
+<div class="card">
+  <div class="timeline">
+    <div class="d">Danas</div><div>Pošalji Ivanu pitanja 1–3. U prototipu dodaj filtere u URL (AC-9) i tooltip (AC-6).</div>
+    <div class="d">Uto, 8. dec</div><div>Ažuriraj Figma ekrane 1–6 u sekciji 7926:22050, linkuj ih u BOM-436 i javi Sofiji. Tako se story odblokira za sprint.</div>
+    <div class="d">Sri, 9. dec</div><div>CRM frame (7) kad Ivan odgovori. Plan za Part Search i baza prototipa.</div>
+    <div class="d">Čet–pet</div><div>Part Search prototip (koraci 3–5), pa pregled sa Ivanom.</div>
+    <div class="d">Idući tjedan</div><div>Figma canvas za Part Search, pa odobrenje Matta i Jamesa.</div>
+  </div>
+  <p class="muted" style="margin-top:12px">Datumi su prijedlog. Ivan nije dao rok, ali story je u sprintu 7–20. dec, a PRD traži V1 u jednom sprintu.</p>
+</div>
+
+<h2>Nije iz izvora, samo za tebe <span class="tag t-purple">prijedlog</span></h2>
+<div class="card">
+  <ul>
+    <li>Tiketi za „static-matches redesign“ (Matt je rekao da je to sljedeće) su sad zapravo BOM-434 / BOM-436. Provjeri da li još nešto fali, npr. modal ili CRM, prije nego što praviš nove.</li>
+    <li>Brojevi u filterima zavise od API-ja. Kad se odluči pitanje 1, dodaj to u API contract backend taska pod BOM-434.</li>
+  </ul>
+</div>
+
+</main>
+</body>
+</html>

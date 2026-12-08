@@ -1078,3 +1078,147 @@ Milos: the "RSFC Option Card" (8017:11748) must be in the repo with the correct 
 - 15.64 update 2 (26 Nov 2026): hover shadow of the RSFC Option Card fixed to match Figma. Figma `state=hover` (8017:11748) uses effect style `boxShadowTertiary` (three drop shadows, alpha 0.02 to 0.03), border `colorPrimaryBorderHover`; default and selected have no shadow. Code used `boxShadowSecondary` (stronger); `RsfcOptionCard.tsx` now uses `boxShadowTertiary`. This also corrects the 15.61 note that said `boxShadowSecondary`. `tsc -b` passes; hover not re-checked in the browser.
 - 15.65 (26 Nov 2026): one card with a very long option name (4 lines). Card `L020007PT0` ("2 PTD GRV COUP W/T GSKT 07", 4 options): the SPF C9-CL option (SKU 0890020606) now shows the real PIM description of the C9-CL / C9-SL part (`content_part.name_description`, id 2391 in `1772539064346_seed_new_PIM_descriptions.sql`) cut after 183 characters with an ellipsis, because the longest real variant name in the ASC data is 105 characters (3 lines at most). The other options on that card are 1, 2 and 1 lines, so it shows all lengths together. Checked in the browser at 1600x970: line counts 1, 4, 2, 1. The text is real ASC copy, but a product description, not a variant name; the SKU stays real.
 - 15.66 (26 Nov 2026): Figma 05b rebuilt as the long-name case. Milos pointed at the live-prototype capture `Prototype - /bom/cross-reference` (8030:286500, section 02, not touched) and said it belongs at 05b (7961:1720). Chosen with Milos: keep 05b as a DS screen and change its content. 05b is now "05b · Modal · 4 options · long name": Part match body (Layout=Modal) for L020007PT0 (Victaulic 2 PTD GRV COUP W/T GSKT 07, fig 7, 2 in), count "4 RSFC options", 4 RSFC Option Card instances with the tag colour map (7401 0390013662 Exact match + Domestic; SPF C9-CL 0890020606 with the 4 line PIM text, Substitute + Import; SPF C9-SL 0890020656; SCI 65SR 4329000630) and real product photos (80 px thumbnails of the ASC images). Best match card is state=default (nothing selected, as in the repo). Body capped at 650 with "RSFC Options" set to Fill and clip, scrollbar on, so the modal is 770 high like 05c; the list scrolls. Not done: the "Material: Ductile Iron" row of the repo modal (the Part match body component has no Material row). Checked on a screenshot. Note: the Desktop Bridge dropped twice during image upload; a hand-copied base64 with a wrong padding made the upload time out, so thumbnails were applied through `figma_execute` after a decode check.
+
+### 15.67 Part Search e-commerce filtering: task and first screen drafts (8 Dec 2026)
+
+- Sources: Confluence "Part Search E-Commerce Style Filtering" (2448916482, v2 by Ivan, 7 Dec), Granola "Loza & Milos" (7 Dec, summary and screenshots only, transcript needs a paid plan), Granola Hydra Daily (4 Dec), ConnectED dev Part Search walked in Chrome on 8 Dec.
+- Confirmed with Milos: "static part matches" in the PRD = the Part Cross-Reference page we already built (`/bom/cross-reference`). Filters there already run on our matched RSFC part.
+- Category levels on ConnectED dev: parent (Support Systems, 693) → child group (Pipe Hangers and Supports, 664) → category (Structural Attachments, 48) → parts. Six parents: Flow Control 501, Pipe Joining Systems 1373, Fire Protection and Fabrication Products 456, Support Systems 693, Performance Products 1, FPP 2. Connect Portal (asc-es.com/products) works the same way: tiles for the next level, left tree with counts, Brand/Finish/Material filters, grid/list, sort.
+- Milos's direction: search bar is part of the new layout (like Connect Portal); filter look and place = Part Cross-Reference (left panel, label + multi-select); category tiles have an image and a name and must look different from part cards; also align Part Cross-Reference with the same tiles and panel.
+- Design canvas "Part Search · E-Commerce Filtering · Drafts" (private): https://claude.ai/artifact/TxFpGCbJgaVQQUCbaCTdyr. Board 1 Part Search V1 (interactive: tiles drill down, category path with Clear category, multi-select filters with counts and pills, cards/table, sort, 24 per page). Board 2 Part Cross-Reference aligned (same tiles and filter panel, text cards with match tags). Stickies hold the brief, category levels, my calls and open questions. Not opened in a browser; no repo or Figma change.
+- Open questions (in the canvas): keep Revit / ITM downloads on the listing or only on the part page (no answer found in PRD or Confluence); category images from PIM or a part photo; do tiles replace the Category dropdown on Cross-Reference; do filter counts change with other filters (BOM-436 AC-5).
+
+### 15.68 Part Search screens moved to the Figma "Screens" page (8 Dec 2026)
+
+- Figma file Part Search - RSFC (`fyhH2NtH20puYbGLDChPwn`), page Screens (11403:10120), section "Part Search · Screens" (11405:15265). Done through the official Figma MCP.
+- Built new from Hydra DS instances, tokens and text styles, matching ConnectED dev (walked in Chrome on 8 Dec): 01 Home (11405:15266: navy hero search, Featured parts 3×2 cards, category cards with sub-category tags), 02 Search results (11405:15507, "ball valve"), 03 Category (11405:15748, Pipe Hangers and Supports), 04 Sub-category (11405:15989, Structural Attachments). Local component "Featured part card" (11409:3064) sits under the section in "Local components · Part Search".
+- Copied from the Part Listing Flow page: 05 Part listing · Choose an action, 06 Add to BOM, 07 Add to Submittal Package, 08 Select variants for download (the PDF one; DWG and STEP are almost the same). The Add to BOM options A/B and the Working section were left where they are.
+- Differences from the live app: category titles use colorText, not orange; the duplicate "Part Search" crumb was dropped; product photos reuse the 2 images in the file. On dev, a nonsense search ("zzqxw") still returns results, so there is no "no results" screen.
+- Not fixed: 05 to 08 keep the old breadcrumb "BOM / Downtown Convention Center / BOM Projects" from the source frames. Checked on screenshots.
+- 15.67 update (8 Dec 2026): Part Search V1 built in the repo from canvas board 1, on `feat/part-search-ecommerce-filtering`. Plan: `Documents/plans/2026-12-08-part-search-ecommerce-v1-plan.md`. `/projects/:projectId/catalog` now renders `PartSearchPage` (new files in `src/catalog/partSearch/` and `src/shell/content/PartSearchPage.tsx`); the old landing (`ProductCatalogContent`, hero and featured parts) is no longer routed but the file stays. Category tiles (parent → child → category), filter panel in the Part Cross-Reference style (Brand, Product type, Origin, Material, multi-select with counts), search, sort, cards/table, 12/24/48 per page, all state in the URL (category clicks push, so Back goes up a level). Demo data: 48 parts with real ConnectED names and figures; brand, origin, material and type are demo values. Part card click is a stub message. `tsc -b` passes; checked in the browser at 1440×970: drill down and Back, filter counts and tags, table + page 2 + figure sort, empty search. Not committed. Part Cross-Reference alignment (board 2) not built.
+- 15.67 update 2 (8 Dec 2026): Miloš sent a layout sketch. Added board 3 "Part Search · layout from Miloš's sketch" to the design canvas (https://claude.ai/artifact/TxFpGCbJgaVQQUCbaCTdyr). Order: page title, full-width search, one row of category tiles (icon, name, count; "All parts" first and selected), then filters on the left and a results card with the part count and "Sort by" on the right. A Search button is kept next to the field (UX-005). Boards 1 and 2 are unchanged. The repo build still uses the old layout; it has not been changed to match this board yet.
+- 15.67 update 3 (8 Dec 2026): Board 3 tiles now fill the row, the title is 24 px, and tiles without a photo show an image placeholder. ChatGPT prompt with all source links: `Documents/plans/2026-12-08-part-search-chatgpt-prompt.md`. From Mobbin research, added 4 options to the canvas (boards 4–7, filters unchanged): A photo tiles (Etsy, Selfridges), B compact scrolling row (Pinterest), C category cards with the first 3 sub-categories (Amazon, Depop), D category header with chips (Selfridges, Urban Outfitters). Suggested pick: C at the top level, B inside a category. Waiting on Miloš's choice. Each board's script was tested in Node; the boards were not checked visually.
+- 15.67 update 4 (8 Dec 2026): Miloš asked to remove the 4 earlier options and keep the categories in one row, with a photo. Boards 4–7 on the canvas are new (based on Mobbin; filters unchanged on all of them): A, a photo row under the search; B, title, search and categories in one blue header; C, filters start right under the search and the category row sits above the results; D, round photos at the top of the results card. Each category has a prototype part photo (8 uploaded from `public/assets/catalog/`); a sub-category without a photo uses its parent's. "All parts" shows a 2×2 photo collage. When there are more than 7 tiles, the row scrolls sideways and shows an arrow. Each board's script was tested in Node; the boards were not checked visually. Waiting on Miloš's choice.
+- 15.67 update 5 (8 Dec 2026): Miloš: Part Search must use real images, no placeholders in the repo. All 48 demo parts now have a real product photo. 31 new photos were taken from the matching asc-es.com product pages (S3 `images/products/...`) into `public/assets/catalog/part-search/`; the other 17 already used the cross-reference and featured-tile photos. 292D has no page of its own, so it uses the 292 photo. `image` is now required on `PartSearchPart` and on the category tile; `partSearchNodeImage` always returns a part photo. `CatalogThumbnailPlaceholder` is no longer used by the Part Search card, table or tiles (the component itself stays, other pages still use it). Verified: `npx tsc -b` passes; in the browser all 47 unique image files load, no broken images and no placeholder icons on the page. Not committed.
+- 15.67 update 6 (8 Dec 2026): The repo page follows Miloš's new layout: title + "Find the right part for your project.", full-width search with a Search button, "Browse categories" with one row of photo tiles (the category path and "All parts →" appear once a category is open), then filters on the left and a results card with "All parts · N results", Sort by and the cards/table switch. A row holds 4 to 6 tile widths and scrolls sideways when there are more. A part click now opens the shared part page `/search/parts/:key` (`partSearchPartKey`: same figure as a demo catalog row → that row; otherwise `ps-<id>`, served by `unifiedPartByKey`). "Back to Part Search" returns to the exact view (category, filters, page). Checked at 1440×970: both category levels, 67CVE and S76SBV open, Back keeps `?path=flow-control&brand=SCI`, page height 970, `tsc -b` passes. Not committed.
+- 15.67 update 7 (8 Dec 2026): The search now sits on the original landing hero (photo, gradient, "Get Production Level BIM Content", 3 tags; `PartSearchHero.tsx`). Category tiles are compact after Miloš's feedback (too tall, too much grey, big gap between name and count): small photo on the left, name with the count right under it, about 64 px high. The row starts with an "All parts" tile ("All in <category>" inside a category). It is always selected, since it shows what the list below contains. Checked at 1440×970 on both levels; `tsc -b` passes. Not committed. Figma screen not built yet: Miloš linked a ConnectED project page for the hero look, but it needs a sign-in in the browser pane.
+- 15.67 update 8 (8 Dec 2026): Hero copied from ConnectED dev (Content → project → Part Search, measured in Chrome from screenshots because the hero sits in a cross-origin iframe). `PartSearchHero.tsx`: navy band, light corner top left (200×120), blue slanted band on the right (128 px wide at the top, 400 at the bottom), "One Part Search. Every ConnectED Workflow.", search, then "Search Across Modules | Trusted RSFC Data | Continue in Any Workflow". Search follows UX-005 (Input with search icon + primary Search button, 8 px gap, both 32 px); ConnectED joins the two, Hydra keeps them apart. Colours without an exact token: navy #1e4170 → `colorSidebar` #004173; blue band #6591b2 → primary step 5 #4890C7 (Figma `colorPrimaryHover`). No new tokens. Category tiles: the photo now fills the left side edge to edge (96×80) and the tile is 80 px high. Checked at 1440×970: hero 162 px, search row 504 px, page height 970, no new console errors, `tsc -b` passes. Not committed.
+- 15.67 update 9 (8 Dec 2026): Figma, Part Search - RSFC, page Screens, section 11405:15265. New frame "09 Part Search · V1 hero" (11423:4491): the repo page 1:1 in the ConnectED shell from frame 02, with the hero, photo tiles, filters and the results card (8 part cards with real photos, pagination, 24 / page). New frame "10 Part Search · V2 search in results" (11426:4760): no hero; "Part Search" title and a full-width search on top; filters on the left; on the right the "All parts" label, one row of tiles and the results card. V2 tiles use DS icons in a 48 px tinted box (`colorPrimaryBg`, icon `colorPrimary`): AppstoreOutlined, ControlOutlined, NodeIndexOutlined, FireOutlined, ToolOutlined. The row clips and has a right-arrow Button for sideways scroll. Both frames: search replaced with UX-005 "Input and Button Container", orphan word "Lever" glued with an NBSP. Checked on screenshots. Open: in Figma the card footer uses `colorFillQuaternary` (no `colorFillAlter` variable); tile width (240) and icon box (48) are fixed sizes without a token. V2 is Figma only, not in the repo.
+- 15.67 update 10 (8 Dec 2026): Source review for the Part Search cards. Checked in Chrome: ConnectED dev Part Search (landing, Grooved → Fittings → Gruvlok Grooved Fittings → 7061), asc-es.com/products (Grooved: filters with counts in the URL, grid/list, Quick View, empty search), and connectportal.asc-es.com (SKU level, 6,189 Grooved results, Add to Pricing Worksheet / Favorites, price only after login). Also read Loza's PRD and the Granola "Loza & Milos" summary and screenshots. The transcript is not available on the current Granola plan. Confirmed the Connect Portal bug: neither "×" on the category tag nor "Clear All" removes the category. Outcome: `Documents/plans/2026-12-08-part-search-cards-and-edge-cases.md` covers:
+  - Card at figure level: image, figure number, name, brand, description, and a Source + "N sizes" footer. No price or stock.
+  - Category tile rules.
+  - What stays from today: the Revit / ITM downloads for the open category.
+  - 19 edge cases.
+  - A list of suggestions to approve: Quick View, Add to BOM on the card, Favourites.
+
+  Repo not changed. Follow-ups:
+  - Demo origin should allow "Domestic, Global".
+  - The card should drop the " | <figure>" suffix from names.
+  - Decide whether to keep Featured parts.
+- 15.67 update 11 (8 Dec 2026): Part Search layout and flow fixed in the repo. The details are in the "Layout and how the user moves" and "Built in the repo" sections of `Documents/plans/2026-12-08-part-search-cards-and-edge-cases.md`. In short:
+  - The hero search covers every category.
+  - The path starts with "All parts", and the duplicate link is gone.
+  - A Download menu (Revit / ITM) holds the current ConnectED functionality.
+  - Filters stay in view while you scroll.
+  - Results show 4 cards in a row.
+  - The card shows the figure, the brand, the origin and "N sizes". It cleans the name, has an image fallback, and uses `text-wrap: pretty` against orphan words.
+  - The table has a Sizes column.
+  - The breadcrumb shows only "Part Search".
+  - Demo origin is now Domestic / Global, with multiple values.
+
+  Checked at 1440×970:
+  - "elbow" searched from Flow Control finds 5 parts in all categories.
+  - Back goes up one level.
+  - The table, the empty search, the Download menu and the sticky filters work.
+  - Page height is 970, and there are no console errors after a reload.
+  - `tsc -b` passes.
+
+  Not committed. Figma 09 / 10 do not have these changes yet.
+- 15.67 update 12 (8 Dec 2026): UX critique of the Part Search page (impeccable, two separate reviews), then fixes in the repo. The score was 23/40. The main problems were these:
+  - P0: a search like `4" grooved elbow` gave a false "no results", because the whole phrase had to match.
+  - P1: 62% of the screen came before the first result.
+  - P1: there were two breadcrumbs.
+  - P2: the figure number did not lead the card.
+  - P2: secondary text had low contrast (3.4:1).
+
+  What changed:
+  - **One breadcrumb.** The app breadcrumb shows "Part Search / category / …" from the `path` query. Each level is a link that keeps the search and filters. The path inside the page is gone.
+  - **No hero.** The page has a UX-003 title ("Part Search" + description) with Download on the right. Download has a tooltip when there is nothing to download. Below the title is a UX-005 search row across the full width.
+  - **Search.** Every word must match in any field: figure, name, description, brand, product type or category. A size word (`4"`, `4 in`, `4-inch`) matches the part's size range. A plural also matches the singular. With "Relevance" sort, the exact figure comes first. The search shows as a removable "Search: …" tag, and "Clear all" clears the search and the filters.
+  - **Tiles.** The "All parts" tile is gone, because the breadcrumb and the results header already say where you are. 4 or 5 tiles fit in one row at 1440. The row is hidden on the last level.
+  - **Card.** The figure comes first, with the brand on the right. Then the name and the description. The footer shows origin and size range as plain text (no tags): "Domestic, Global" and "Sizes 2"–8"". The card has no shadow of its own inside the results card. Secondary text uses `colorTextSecondary`.
+  - **Grid.** Always 4 cards in a row.
+  - **Demo data.** The size count is now a size range: 7061 = 1¼"–24", FP7450 = 2"–8". The rest are demo values.
+  - The `PartSearchHero` file was removed.
+
+  Checked at 1440×970:
+  - `4" grooved elbow` finds 5 elbows. `30" coupling` finds none. `7401` lists 7401 first.
+  - Breadcrumb links go up a level and keep the filters. Back works.
+  - The last level hides the tiles. The first card is at about 490 px (was 600).
+  - The tab title is "Part Search".
+  - `tsc -b` passes. No new console errors.
+
+  Open:
+  - The filters stay as Selects, to match Part Cross-Reference. The critique suggested checkboxes.
+  - The label stays "Origin". ConnectED calls it "Source".
+  - Not committed. Figma 09 / 10 do not have these changes yet.
+- 15.67 update 13 (8 Dec 2026): Part Search category cards and part cards redesigned to follow the Confluence PRD "Part Search E-Commerce Style Filtering" (page 2448916482, v2). The PRD says: "Keep the current categories at the top, with the parent/child structure. Categories may be shown as cards. Each selection narrows the results on the right." It also names the Connect Portal problem: a picked top-level category cannot be cleared.
+  - **Categories panel** (`PartSearchCategoryBrowser`, replaces `PartSearchCategoryTiles`):
+    - The top-level cards are always in view.
+    - Each pick opens a row of its child cards below ("In Pipe Joining Systems", "In Grooved").
+    - A picked card has a blue border, a check and an × that removes that pick and every pick below it.
+    - "Back to <parent>" goes one level up. "All categories" starts over.
+    - A click on a picked card goes back to that level.
+    - Counts follow the search and filters. A card with 0 parts is grey.
+  - **Part card:**
+    - The photo sits on a light box and grows a little on hover.
+    - Content: "Fig. 7401" with the brand on the right, then the name, then the description.
+    - A spec box shows Sizes and Origin.
+    - "View part →" at the bottom.
+    - On hover the card gets a blue border and a light shadow.
+  - Checked at 1440×970:
+    - Pipe Joining → Grooved → Fittings.
+    - Back to Grooved, × on the parent, browser Back and All categories all work.
+    - Page height is 970. No new console errors. `tsc -b` passes.
+  - Open: on the deepest level the panel takes about 230 px, so the first part card is below the fold.
+  - Not committed. Figma not updated.
+- 15.67 update 14 (8 Dec 2026): Milos rejected the category panel from update 13. Part Search layout redone as an online-store page, still following the Confluence PRD:
+  - **Left column:**
+    - A "Categories" tree (`PartSearchCategoryNav`) sits above the Filters.
+    - "All categories" is the first row.
+    - The open path is bold and expanded, and the open category is blue.
+    - Each row shows a count, and any row takes you to that level.
+  - **Above the results:**
+    - A back arrow ("Back to <parent>") sits next to the level title.
+    - Below them are photo cards for the next level down (`PartSearchCategoryCards`). They are hidden on the last level.
+  - **Toolbar:**
+    - Tags: "Category: X", "Search: X" and the filters, each removable.
+    - "Clear all" resets category, search and filters.
+    - Sort and view are on the right.
+  - **Results:**
+    - The cards sit directly on the page background, with no card around them. The table and the empty state sit in their own card.
+    - The part card shows a large photo, the figure with the brand, the name (2 lines), and one line like "Sizes 2"–8" · Domestic". There is no description on the card.
+    - On hover the card gets a blue border, a stronger shadow and a slightly larger photo.
+  - `PartSearchCategoryBrowser` was removed.
+  - Checked at 1440×970: Grooved → Fittings, the back arrow, "All categories" in the tree, browser Back and "Clear all". No console errors after a reload. `tsc -b` passes.
+  - Not committed.
+- 15.67 update 15 (8 Dec 2026): Part Search rebuilt to match the Figma frame "1.1 All matches, cards" in Part Search - RSFC (file `fyhH2NtH20puYbGLDChPwn`, node `11415:27905`). This replaces the store layout from update 14.
+  - **Page header:** title (Heading 3) and description. Download stays on the right. It is not in the Figma frame; it keeps the ConnectED Revit / ITM download.
+  - **Left:** Filters only. The category tree from update 14 was removed.
+  - **Right, at the top:** "Browse by Categories" (Heading 5) with category tiles:
+    - 4 tiles in a row, 80 px high, white, light shadow.
+    - Photo on the left, then the name (Large/Medium) and the part count.
+    - Inside a category, the title becomes "← <category>", and "All categories" appears on the right.
+    - The tiles are hidden on the last level.
+  - **Results card:**
+    - Toolbar: search, the primary Search button and the Cards / Table switch, then the tags ("Category", "Search", filters, "Clear all").
+    - Grid of 4 part cards. Each card has a 128 px photo box, the name (one line), "Gruvlok · Figure 7811" and the description (2 lines).
+    - Footer: "Showing 1–24 of 48 results" and pagination.
+  - Sort was removed from the UI, because it is not in the Figma frame. Results keep the relevance order.
+  - The search placeholder is "Search by figure number, name or description". Figma has the Cross-Reference text ("competitor SKU").
+  - Checked at 1440×970:
+    - Grooved → Fittings hides the tiles.
+    - "Back to Grooved" and "All categories" work and keep the filters.
+    - The table view works.
+    - No console errors. `tsc -b` passes.
+  - Not committed.

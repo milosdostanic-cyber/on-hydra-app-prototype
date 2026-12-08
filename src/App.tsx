@@ -13,7 +13,7 @@ import { ContentModule, KnowledgeCenterModule, RevitPlugInModule } from './shell
 import { CategoryAllPartsPage } from './shell/content/CategoryAllPartsPage';
 import { PartVariantDetailPage } from './shell/content/PartVariantDetailPage';
 import { PartVariantsPage } from './shell/content/PartVariantsPage';
-import { ProductCatalogContent } from './shell/content/ProductCatalogContent';
+import { PartSearchPage } from './shell/content/PartSearchPage';
 import { ProductCatalogSearchPage } from './shell/content/ProductCatalogSearchPage';
 import { ProductLinePartsPage } from './shell/content/ProductLinePartsPage';
 import { SubcategoryHubPage } from './shell/content/SubcategoryHubPage';
@@ -89,7 +89,7 @@ export function App() {
         <Route path="/knowledge-center" element={<KnowledgeCenterModule />} />
 
         {/* Part Search — project product catalog hierarchy (existing screens, reassigned from Content) */}
-        <Route path="/projects/:projectId/catalog" element={<ProductCatalogContent />} />
+        <Route path="/projects/:projectId/catalog" element={<PartSearchPage />} />
         <Route path="/projects/:projectId/catalog/search" element={<ProductCatalogSearchPage />} />
         <Route
           path="/projects/:projectId/catalog/category/:categoryId/all-parts"

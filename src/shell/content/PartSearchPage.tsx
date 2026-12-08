@@ -1,0 +1,610 @@
+import {
+  AppstoreOutlined,
+  ArrowLeftOutlined,
+  DownloadOutlined,
+  DownOutlined,
+  TableOutlined,
+} from "@ant-design/icons";
+import { useEffect, useMemo, useState } from "react";
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
+
+import { AppliedFilterTag } from "../../bom/components/AppliedFilterTag";
+import { unifiedSearchPartPath } from "../../catalog/catalogPartNavigation";
+import { BomPageHeader } from "../../bom/layout/BomPageHeader";
+import {
+  PartSearchCategoryCards,
+  type PartSearchCategoryCard,
+} from "../../catalog/partSearch/PartSearchCategoryCards";
+import {
+  PART_SEARCH_FILTER_LABELS,
+  PartSearchFilters,
+} from "../../catalog/partSearch/PartSearchFilters";
+import {
+  partSearchOriginLabel,
+  PartSearchPartCard,
+  PartSearchPartImage,
+  partSearchSizesLabel,
+} from "../../catalog/partSearch/PartSearchPartCard";
+import {
+  countActivePartSearchFilters,
+  EMPTY_PART_SEARCH_FILTERS,
+  isPartInPath,
+  matchesPartSearchFilters,
+  matchesPartSearchQuery,
+  PART_SEARCH_FILTER_KEYS,
+  PART_SEARCH_PARTS,
+  PART_SEARCH_TREE,
+  partSearchDisplayName,
+  partSearchNodeImage,
+  partSearchPartKey,
+  partSearchRelevance,
+  partSearchValues,
+  resolvePartSearchPath,
+  type PartSearchFilterKey,
+  type PartSearchFilters as Filters,
+  type PartSearchPart,
+} from "../../catalog/partSearch/partSearchCatalog.demo";
+import {
+  hydraBaseMedium,
+  hydraTextStyleToReactCss,
+  hydraTitleHeading5,
+} from "../../theme/hydraTypography";
+import {
+  AppSearchInput,
+  Button,
+  Card,
+  Dropdown,
+  EmptyStateBlock,
+  Flex,
+  message,
+  Pagination,
+  Segmented,
+  Table,
+  Typography,
+  theme,
+  Tooltip,
+} from "../../ui/antd";
+import { setLastScopedProjectId } from "../lastProjectScope";
+import { shellContentRailStyle } from "../shellContentRail";
+
+type SortKey = "relevance" | "figure" | "name";
+type ResultsView = "cards" | "table";
+
+const PAGE_SIZES = [12, 24, 48] as const;
+const DEFAULT_PAGE_SIZE = 24;
+
+const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: "relevance", label: "Relevance" },
+  { value: "figure", label: "Figure number A–Z" },
+  { value: "name", label: "Name A–Z" },
+];
+
+const byText = (a: string, b: string) =>
+  a.localeCompare(b, "en", { numeric: true, sensitivity: "base" });
+
+/** Filters, category, search, sort, view and page live in the URL, so reload, a shared link and Back keep them. */
+function readFilters(params: URLSearchParams): Filters {
+  const next = { ...EMPTY_PART_SEARCH_FILTERS };
+  for (const key of PART_SEARCH_FILTER_KEYS) next[key] = params.getAll(key);
+  return next;
+}
+
+/**
+ * Part Search landing (PRD "Part Search E-Commerce Style Filtering", V1): category cards on top (parent → child →
+ * category), the Part Cross-Reference filter panel on the left and a paged list of parts on the right.
+ */
+export function PartSearchPage() {
+  const { token } = theme.useToken();
+  const { projectId = "" } = useParams<{ projectId: string }>();
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    if (projectId) setLastScopedProjectId(projectId);
+  }, [projectId]);
+
+  useEffect(() => {
+    const previous = document.title;
+    document.title = "Part Search";
+    return () => {
+      document.title = previous;
+    };
+  }, []);
+
+  const path = useMemo(
+    () => (params.get("path") ?? "").split("/").filter(Boolean),
+    [params],
+  );
+  const nodes = useMemo(() => resolvePartSearchPath(path), [path]);
+  const validPath = useMemo(() => nodes.map((n) => n.id), [nodes]);
+  const query = params.get("q") ?? "";
+  const filters = useMemo(() => readFilters(params), [params]);
+  const sort = (
+    SORT_OPTIONS.some((o) => o.value === params.get("sort"))
+      ? params.get("sort")
+      : "relevance"
+  ) as SortKey;
+  const view: ResultsView = params.get("view") === "table" ? "table" : "cards";
+  const pageSizeParam = Number(params.get("pageSize"));
+  const pageSize = (PAGE_SIZES as readonly number[]).includes(pageSizeParam)
+    ? pageSizeParam
+    : DEFAULT_PAGE_SIZE;
+  const [queryDraft, setQueryDraft] = useState(query);
+  useEffect(() => setQueryDraft(query), [query]);
+
+  /** Writes the URL. Category moves push (Back goes up a level); everything else replaces. Page goes back to 1. */
+  const update = (
+    patch: Record<string, string | string[] | null>,
+    { push = false, keepPage = false } = {},
+  ) => {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(patch)) {
+      next.delete(key);
+      if (Array.isArray(value)) value.forEach((v) => next.append(key, v));
+      else if (value) next.set(key, value);
+    }
+    if (!keepPage) next.delete("page");
+    setParams(next, { replace: !push });
+  };
+
+  // A category move adds a history step, so Back goes one level up. Opening the level you are on adds nothing.
+  const goToPath = (nextPath: string[]) => {
+    if (nextPath.join("/") === validPath.join("/")) return;
+    update(
+      { path: nextPath.length ? nextPath.join("/") : null },
+      { push: true },
+    );
+  };
+  const changeFilters = (next: Filters) =>
+    update(
+      Object.fromEntries(
+        PART_SEARCH_FILTER_KEYS.map((key) => [key, next[key]]),
+      ),
+    );
+  const clearFilters = () => changeFilters(EMPTY_PART_SEARCH_FILTERS);
+  const clearAll = () =>
+    update(
+      {
+        ...Object.fromEntries(PART_SEARCH_FILTER_KEYS.map((key) => [key, null])),
+        q: null,
+        path: null,
+      },
+      { push: validPath.length > 0 },
+    );
+  // The search always looks in every category: a new search closes the open category. The category cards then show how
+  // many matches each category has, so the user narrows from there and never gets a false "no results".
+  const runSearch = () => {
+    const next = queryDraft.trim();
+    update(
+      next && next !== query ? { q: next, path: null } : { q: next || null },
+    );
+  };
+
+  // Parts in the open category that match the search. Filters come on top of this.
+  const inScope = useMemo(
+    () =>
+      PART_SEARCH_PARTS.filter(
+        (p) => isPartInPath(p, validPath) && matchesPartSearchQuery(p, query),
+      ),
+    [validPath, query],
+  );
+  const results = useMemo(() => {
+    const list = inScope.filter((p) => matchesPartSearchFilters(p, filters));
+    if (sort === "figure")
+      return [...list].sort((a, b) => byText(a.figure, b.figure));
+    if (sort === "name")
+      return [...list].sort((a, b) =>
+        byText(partSearchDisplayName(a), partSearchDisplayName(b)),
+      );
+    // Relevance: the exact figure first, then figures that start with the search. Ties keep the catalog order.
+    return query
+      ? [...list].sort(
+          (a, b) =>
+            partSearchRelevance(b, query) - partSearchRelevance(a, query),
+        )
+      : list;
+  }, [inScope, filters, sort, query]);
+
+  const filterOptions = useMemo(() => {
+    const options = {} as Record<PartSearchFilterKey, string[]>;
+    for (const key of PART_SEARCH_FILTER_KEYS)
+      options[key] = [
+        ...new Set(inScope.flatMap((p) => partSearchValues(p, key))),
+      ].sort(byText);
+    return options;
+  }, [inScope]);
+  const countFor = (key: PartSearchFilterKey, value: string) =>
+    inScope.filter(
+      (p) =>
+        partSearchValues(p, key).includes(value) &&
+        matchesPartSearchFilters(p, filters, key),
+    ).length;
+
+  // Category cards: the top level, then the children of each picked category. Counts follow the search and the
+  // filters, like the list on the right.
+  const countIn = (nodePath: string[]) =>
+    PART_SEARCH_PARTS.filter(
+      (p) =>
+        isPartInPath(p, nodePath) &&
+        matchesPartSearchQuery(p, query) &&
+        matchesPartSearchFilters(p, filters),
+    ).length;
+  // Photo cards for the next level down. Empty on the last level.
+  const childNodes = nodes.length ? nodes[nodes.length - 1].children : PART_SEARCH_TREE;
+  const categoryCards: PartSearchCategoryCard[] = childNodes.map((node) => ({
+    id: node.id,
+    label: node.label,
+    image: partSearchNodeImage(validPath, node),
+    count: countIn([...validPath, node.id]),
+  }));
+  const parentLabel = nodes.length > 1 ? nodes[nodes.length - 2].label : "all categories";
+
+  const total = results.length;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(
+    Math.max(1, Number(params.get("page")) || 1),
+    pageCount,
+  );
+  const from = (page - 1) * pageSize;
+  const to = Math.min(from + pageSize, total);
+  const visible = results.slice(from, to);
+  // Opens the shared part page. Back returns to this exact view: category, search, filters, sort and page stay.
+  const openPart = (item: PartSearchPart) =>
+    navigate(unifiedSearchPartPath(partSearchPartKey(item)), {
+      state: {
+        catalogReturnTo: `${location.pathname}${location.search}`,
+        catalogReturnLabel: "Back to Part Search",
+      },
+    });
+
+  const chips = PART_SEARCH_FILTER_KEYS.flatMap((key) =>
+    filters[key].map((value) => ({
+      key,
+      value,
+      label: `${PART_SEARCH_FILTER_LABELS[key].label}: ${value}`,
+    })),
+  );
+  const activeFilters = countActivePartSearchFilters(filters);
+  const scopeLabel = nodes.length ? nodes[nodes.length - 1].label : "";
+  const partsLabel = (count: number) =>
+    `${count.toLocaleString("en-US")} ${count === 1 ? "part" : "parts"}`;
+
+  // Same downloads as each ConnectED category level today, for the open level (prototype: the download is a stub).
+  const downloadMenu = (
+    <Dropdown
+      trigger={["click"]}
+      menu={{
+        items: [
+          {
+            key: "revit",
+            label: `Revit content (${partsLabel(results.length)})`,
+          },
+          { key: "itm", label: "Fabrication ITM content" },
+        ],
+        onClick: ({ key }) =>
+          message.info(
+            `Stub: ${key === "revit" ? "Revit" : "Fabrication ITM"} content for ${scopeLabel || "all parts"} would download.`,
+          ),
+      }}
+    >
+      <Button
+        size="large"
+        icon={<DownloadOutlined />}
+        disabled={results.length === 0}
+      >
+        Download <DownOutlined aria-hidden />
+      </Button>
+    </Dropdown>
+  );
+  const download =
+    results.length === 0 ? (
+      <Tooltip title="No parts to download. Change the search or filters.">
+        <span>{downloadMenu}</span>
+      </Tooltip>
+    ) : (
+      downloadMenu
+    );
+
+  const renderEmpty = () => {
+    if (activeFilters > 0) {
+      return (
+        <EmptyStateBlock
+          title="No parts match these filters"
+          description="Remove a filter or clear them all to see more parts."
+          action={{ label: "Clear filters", onClick: clearFilters }}
+        />
+      );
+    }
+    return (
+      <EmptyStateBlock
+        title={`No parts match “${query}”`}
+        description={
+          scopeLabel
+            ? `Nothing in ${scopeLabel} matches. Try one keyword or a figure number.`
+            : "Try one keyword or a figure number, for example “coupling” or “7401”."
+        }
+        action={{ label: "Clear search", onClick: () => update({ q: null }) }}
+        secondaryAction={
+          scopeLabel
+            ? { label: "Search all categories", onClick: () => goToPath([]) }
+            : undefined
+        }
+      />
+    );
+  };
+
+  const renderGrid = () => (
+    <div
+      style={{
+        display: "grid",
+        // Always 4 cards in a row, like a store listing.
+        gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+        gap: token.padding,
+        padding: token.paddingMD,
+      }}
+    >
+      {visible.map((item) => (
+        <PartSearchPartCard
+          key={item.id}
+          item={item}
+          onOpen={() => openPart(item)}
+        />
+      ))}
+    </div>
+  );
+
+  const renderTable = () => (
+    <Table<PartSearchPart>
+      rowKey="id"
+      pagination={false}
+      dataSource={visible}
+      scroll={{ x: token.controlHeight * 23 }}
+      columns={[
+        {
+          title: "Name",
+          key: "name",
+          render: (_, item) => (
+            <Flex align="center" gap={token.marginSM}>
+              <Flex
+                align="center"
+                justify="center"
+                style={{
+                  width: token.controlHeight,
+                  height: token.controlHeight,
+                  flex: "none",
+                }}
+              >
+                <PartSearchPartImage
+                  src={item.image}
+                  height={token.controlHeight}
+                  maxWidth="100%"
+                />
+              </Flex>
+              <Button
+                type="link"
+                onClick={() => openPart(item)}
+                style={{
+                  padding: 0,
+                  height: "auto",
+                  textAlign: "start",
+                  whiteSpace: "normal",
+                }}
+              >
+                {partSearchDisplayName(item)}
+              </Button>
+            </Flex>
+          ),
+        },
+        {
+          title: "Figure",
+          dataIndex: "figure",
+          render: (figure: string) => (
+            <Typography.Text style={hydraTextStyleToReactCss(hydraBaseMedium)}>
+              {figure}
+            </Typography.Text>
+          ),
+        },
+        { title: "Brand", dataIndex: "brand" },
+        { title: "Product type", dataIndex: "productType" },
+        {
+          title: "Origin",
+          dataIndex: "origin",
+          render: (origin: PartSearchPart["origin"]) =>
+            partSearchOriginLabel(origin),
+        },
+        {
+          title: "Sizes",
+          dataIndex: "sizes",
+          render: (sizes: PartSearchPart["sizes"]) =>
+            partSearchSizesLabel(sizes).replace(/^Sizes? /, ""),
+        },
+      ]}
+    />
+  );
+
+  const hasTags = Boolean(scopeLabel || query || chips.length > 0);
+
+  return (
+    <div
+      style={{
+        width: "100%",
+        boxSizing: "border-box",
+        padding: token.paddingLG,
+        background: token.colorBgLayout,
+      }}
+    >
+      {/* Figma Part Search - RSFC, "1.1 All matches, cards" (11415:27905). */}
+      <Flex vertical gap={token.paddingLG} style={shellContentRailStyle}>
+        {/* Download is not in the Figma frame: it keeps the ConnectED Revit / ITM download for the open level. */}
+        <BomPageHeader
+          title="Part Search"
+          description="Find parts by category, figure number or keyword."
+          actions={download}
+        />
+
+        <Flex gap={token.padding} align="stretch">
+          {/* The filters stay in view while the results scroll. */}
+          <div style={{ flex: "none" }}>
+            <div style={{ position: "sticky", insetBlockStart: token.padding }}>
+              <PartSearchFilters
+                value={filters}
+                options={filterOptions}
+                onChange={changeFilters}
+                onClear={clearFilters}
+                countFor={countFor}
+              />
+            </div>
+          </div>
+
+          <Flex vertical gap={token.padding} style={{ flex: 1, minWidth: 0 }}>
+            <Flex vertical gap={token.paddingXS} role="region" aria-label="Categories">
+              {/* Top level: "Browse by Categories". Inside a category: back one level, its name, and a way to start over. */}
+              <Flex align="center" justify="space-between" gap={token.marginSM} style={{ minHeight: token.controlHeightSM }}>
+                <Flex align="center" gap={token.marginXXS} style={{ minWidth: 0 }}>
+                  {validPath.length > 0 ? (
+                    <Tooltip title={`Back to ${parentLabel}`}>
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={<ArrowLeftOutlined />}
+                        aria-label={`Back to ${parentLabel}`}
+                        onClick={() => goToPath(validPath.slice(0, -1))}
+                      />
+                    </Tooltip>
+                  ) : null}
+                  <Typography.Title
+                    level={2}
+                    ellipsis
+                    style={{ ...hydraTextStyleToReactCss(hydraTitleHeading5), margin: 0 }}
+                  >
+                    {scopeLabel || "Browse by Categories"}
+                  </Typography.Title>
+                </Flex>
+                {validPath.length > 0 ? (
+                  <Typography.Link onClick={() => goToPath([])} style={{ flex: "none" }}>
+                    All categories
+                  </Typography.Link>
+                ) : null}
+              </Flex>
+              {categoryCards.length > 0 ? (
+                <PartSearchCategoryCards
+                  cards={categoryCards}
+                  onOpen={(id) => goToPath([...validPath, id])}
+                />
+              ) : null}
+            </Flex>
+
+            {/* UX-007: card padding 0; toolbar, results and footer carry the spacing. */}
+            <Card
+              variant="borderless"
+              styles={{ body: { padding: 0, display: "flex", flexDirection: "column" } }}
+              style={{ borderRadius: token.borderRadiusLG, boxShadow: token.boxShadowTertiary, overflow: "hidden" }}
+            >
+              <Flex
+                vertical
+                gap={token.paddingSM}
+                style={{
+                  paddingInline: token.paddingMD,
+                  paddingBlock: token.padding,
+                  borderBottom: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}`,
+                }}
+              >
+                {/* UX-001: 20 px between independent controls. UX-005: search input + primary Search button, 8 px apart. */}
+                <Flex align="center" gap={token.paddingMD}>
+                  <Flex role="search" align="center" gap={token.paddingXS} style={{ flex: 1, minWidth: 0 }}>
+                    <AppSearchInput
+                      allowClear
+                      size="middle"
+                      aria-label="Search parts"
+                      placeholder="Search by figure number, name or description"
+                      value={queryDraft}
+                      onChange={(event) => {
+                        setQueryDraft(event.target.value);
+                        if (!event.target.value && query) update({ q: null });
+                      }}
+                      onPressEnter={runSearch}
+                      style={{ flex: 1 }}
+                    />
+                    <Button type="primary" size="middle" onClick={runSearch}>
+                      Search
+                    </Button>
+                  </Flex>
+                  <Segmented<ResultsView>
+                    aria-label="Results view"
+                    value={view}
+                    options={[
+                      { value: "cards", icon: <AppstoreOutlined aria-label="Cards" />, tooltip: "Cards" },
+                      { value: "table", icon: <TableOutlined aria-label="Table" />, tooltip: "Table" },
+                    ]}
+                    onChange={(value) => update({ view: value === "cards" ? null : value }, { keepPage: true })}
+                  />
+                </Flex>
+                {hasTags ? (
+                  <Flex gap={token.marginXS} wrap="wrap" align="center">
+                    {scopeLabel ? (
+                      <AppliedFilterTag label={`Category: ${scopeLabel}`} onRemove={() => goToPath([])} />
+                    ) : null}
+                    {query ? (
+                      <AppliedFilterTag label={`Search: ${query}`} onRemove={() => update({ q: null })} />
+                    ) : null}
+                    {chips.map((chip) => (
+                      <AppliedFilterTag
+                        key={`${chip.key}-${chip.value}`}
+                        label={chip.label}
+                        onRemove={() =>
+                          changeFilters({
+                            ...filters,
+                            [chip.key]: filters[chip.key].filter((v) => v !== chip.value),
+                          })
+                        }
+                      />
+                    ))}
+                    <Typography.Link onClick={clearAll}>Clear all</Typography.Link>
+                  </Flex>
+                ) : null}
+              </Flex>
+
+              {total === 0 ? (
+                <div style={{ padding: token.paddingMD }}>{renderEmpty()}</div>
+              ) : (
+                <>
+                  {view === "cards" ? renderGrid() : renderTable()}
+                  <Flex
+                    justify="space-between"
+                    align="center"
+                    wrap="wrap"
+                    gap={token.marginSM}
+                    style={{ paddingInline: token.paddingMD, paddingBlock: token.padding }}
+                  >
+                    <Typography.Text style={{ color: token.colorTextTertiary }}>
+                      Showing {from + 1}–{to} of {total} {total === 1 ? "result" : "results"}
+                    </Typography.Text>
+                    <Pagination
+                      current={page}
+                      pageSize={pageSize}
+                      total={total}
+                      showSizeChanger
+                      pageSizeOptions={PAGE_SIZES.map(String)}
+                      locale={{ items_per_page: "/ page" }}
+                      onChange={(nextPage, nextSize) => {
+                        if (nextSize !== pageSize)
+                          update({ pageSize: nextSize === DEFAULT_PAGE_SIZE ? null : String(nextSize) });
+                        else update({ page: nextPage > 1 ? String(nextPage) : null }, { keepPage: true });
+                      }}
+                    />
+                  </Flex>
+                </>
+              )}
+            </Card>
+          </Flex>
+        </Flex>
+      </Flex>
+    </div>
+  );
+}
