@@ -30,6 +30,7 @@ import {
   partSearchSizesLabel,
 } from "../../catalog/partSearch/PartSearchPartCard";
 import {
+  comparePartSearchFilterValues,
   countActivePartSearchFilters,
   EMPTY_PART_SEARCH_FILTERS,
   isPartInPath,
@@ -39,6 +40,7 @@ import {
   PART_SEARCH_PARTS,
   PART_SEARCH_TREE,
   partSearchDisplayName,
+  partSearchFilterValueLabel,
   partSearchNodeImage,
   partSearchPartKey,
   partSearchRelevance,
@@ -63,6 +65,7 @@ import {
   message,
   Pagination,
   Segmented,
+  Select,
   Table,
   Typography,
   theme,
@@ -223,7 +226,7 @@ export function PartSearchPage() {
     for (const key of PART_SEARCH_FILTER_KEYS)
       options[key] = [
         ...new Set(inScope.flatMap((p) => partSearchValues(p, key))),
-      ].sort(byText);
+      ].sort((a, b) => comparePartSearchFilterValues(key, a, b));
     return options;
   }, [inScope]);
   const countFor = (key: PartSearchFilterKey, value: string) =>
@@ -284,7 +287,7 @@ export function PartSearchPage() {
     filters[key].map((value) => ({
       key,
       value,
-      label: `${PART_SEARCH_FILTER_LABELS[key].label}: ${value}`,
+      label: `${PART_SEARCH_FILTER_LABELS[key].label}: ${partSearchFilterValueLabel(key, value)}`,
     })),
   );
   const activeFilters = countActivePartSearchFilters(filters);
@@ -579,6 +582,20 @@ export function PartSearchPage() {
                     <Button type="primary" size="middle" onClick={runSearch}>
                       Search
                     </Button>
+                  </Flex>
+                  {/* Sort: a new order starts again on page 1 and keeps the category, search and filters. */}
+                  <Flex align="center" gap={token.paddingXS}>
+                    <Typography.Text id="part-search-sort-label" style={{ color: token.colorTextSecondary, whiteSpace: "nowrap" }}>
+                      Sort by
+                    </Typography.Text>
+                    <Select<SortKey>
+                      size="middle"
+                      aria-labelledby="part-search-sort-label"
+                      value={sort}
+                      options={SORT_OPTIONS}
+                      onChange={(value) => update({ sort: value === "relevance" ? null : value })}
+                      style={{ width: token.controlHeight * 5.5 }}
+                    />
                   </Flex>
                   <Segmented<ResultsView>
                     aria-label="Results view"

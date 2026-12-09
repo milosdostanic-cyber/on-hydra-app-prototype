@@ -50,13 +50,20 @@ export type PartSearchPart = {
   image: string;
 };
 
-export type PartSearchFilterKey = 'brand' | 'productType' | 'origin' | 'material';
+export type PartSearchFilterKey = 'size' | 'brand' | 'productType' | 'origin' | 'material';
 
-export const PART_SEARCH_FILTER_KEYS: readonly PartSearchFilterKey[] = ['brand', 'productType', 'origin', 'material'];
+/** Panel order. Size comes first: contractors usually know the pipe size before anything else. */
+export const PART_SEARCH_FILTER_KEYS: readonly PartSearchFilterKey[] = ['size', 'brand', 'productType', 'origin', 'material'];
 
 export type PartSearchFilters = Record<PartSearchFilterKey, string[]>;
 
-export const EMPTY_PART_SEARCH_FILTERS: PartSearchFilters = { brand: [], productType: [], origin: [], material: [] };
+export const EMPTY_PART_SEARCH_FILTERS: PartSearchFilters = { size: [], brand: [], productType: [], origin: [], material: [] };
+
+/**
+ * Nominal pipe sizes offered in the Size filter, in inches. A part has a size when its range includes it. The
+ * values are kept as strings in inches ("1.25"), so the URL reads `?size=1.25`; the label is `1¼"`.
+ */
+const NOMINAL_SIZES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 24] as const;
 
 const XR = '/assets/catalog/cross-reference';
 const FT = '/assets/catalog/featured-tiles';
@@ -559,10 +566,37 @@ export function partSearchNodeImage(path: readonly string[], node: PartSearchNod
   return first.image;
 }
 
-/** Values of one filter group on a part. Origin can hold more than one value. */
+/** Values of one filter group on a part. Origin can hold more than one value; size gives every nominal size in its range. */
 export function partSearchValues(item: PartSearchPart, key: PartSearchFilterKey): string[] {
+  if (key === 'size') {
+    return NOMINAL_SIZES.filter((inches) => inches >= item.sizes.min && inches <= item.sizes.max).map(String);
+  }
   const value = item[key];
   return Array.isArray(value) ? value : [value];
+}
+
+/** What the user sees for a filter value: sizes as `1¼"`, everything else as it is. */
+export function partSearchFilterValueLabel(key: PartSearchFilterKey, value: string): string {
+  return key === 'size' ? formatPartSearchSize(Number(value)) : value;
+}
+
+/** Order of the values in a filter list: sizes from small to large, everything else A–Z. */
+export function comparePartSearchFilterValues(key: PartSearchFilterKey, a: string, b: string): number {
+  if (key === 'size') return Number(a) - Number(b);
+  return a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' });
+}
+
+/**
+ * Typed text in the Size list: `4`, `4"`, `4 in` and `4 inch` all find 4". A start match, so `1` also finds 1¼" and
+ * 1½", and `1.5` finds 1½".
+ */
+export function matchesPartSearchSizeInput(value: string, input: string): boolean {
+  const term = input
+    .toLowerCase()
+    .replace(/\s*(?:"|”|″|inch(?:es)?|in)\s*$/, '')
+    .trim();
+  if (!term) return true;
+  return value.startsWith(term) || formatPartSearchSize(Number(value)).replace(/"$/, '').startsWith(term);
 }
 
 /**

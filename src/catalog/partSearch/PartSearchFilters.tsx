@@ -1,8 +1,11 @@
 import { hydraBaseNormal, hydraTextStyleToReactCss, hydraTitleHeading5 } from '../../theme/hydraTypography';
 import { Card, Checkbox, Flex, Form, Select, Typography, theme } from '../../ui/antd';
 import {
+  comparePartSearchFilterValues,
   countActivePartSearchFilters,
+  matchesPartSearchSizeInput,
   PART_SEARCH_FILTER_KEYS,
+  partSearchFilterValueLabel,
   type PartSearchFilterKey,
   type PartSearchFilters as Filters,
 } from './partSearchCatalog.demo';
@@ -11,6 +14,7 @@ import {
 const FILTER_PANEL_WIDTH = 238;
 
 export const PART_SEARCH_FILTER_LABELS: Record<PartSearchFilterKey, { label: string; noun: string }> = {
+  size: { label: 'Size', noun: 'sizes' },
   brand: { label: 'Brand', noun: 'brands' },
   productType: { label: 'Product type', noun: 'product types' },
   origin: { label: 'Origin', noun: 'origins' },
@@ -43,11 +47,11 @@ function FilterSelect({
   const { token } = theme.useToken();
   const { label, noun } = PART_SEARCH_FILTER_LABELS[groupKey];
   const baseText = hydraTextStyleToReactCss(hydraBaseNormal);
-  const values = [...new Set([...options, ...selected])];
+  const values = [...new Set([...options, ...selected])].sort((a, b) => comparePartSearchFilterValues(groupKey, a, b));
   const rows = values.map((value) => {
     const count = countFor(groupKey, value);
     // No part with this value: it stays in the list so the list does not jump, but it cannot be picked.
-    return { value, label: value, count, disabled: count === 0 && !selected.includes(value) };
+    return { value, label: partSearchFilterValueLabel(groupKey, value), count, disabled: count === 0 && !selected.includes(value) };
   });
 
   return (
@@ -62,7 +66,11 @@ function FilterSelect({
         options={rows}
         maxTagCount="responsive"
         menuItemSelectedIcon={null}
-        showSearch={{ optionFilterProp: 'label' }}
+        showSearch={
+          groupKey === 'size'
+            ? { filterOption: (input, option) => (option ? matchesPartSearchSizeInput(String(option.value), input) : false) }
+            : { optionFilterProp: 'label' }
+        }
         notFoundContent={
           <Typography.Text type="secondary" style={{ display: 'block', padding: token.paddingXS }}>
             No {noun} match.
@@ -118,6 +126,10 @@ export function PartSearchFilters({ value, options, onChange, onClear, countFor 
           </Typography.Text>
           {active > 0 ? <Typography.Link onClick={onClear}>Clear all</Typography.Link> : null}
         </Flex>
+        {/* Prototype only: the real filter list comes from the PIM attributes the engineer confirms. NBSP keeps "PIM." off its own line. */}
+        <Typography.Text style={{ ...hydraTextStyleToReactCss(hydraBaseNormal), color: token.colorTextTertiary, marginTop: -token.paddingXS }}>
+          Sample values. The final filters will come from{'\u00a0'}PIM.
+        </Typography.Text>
         {visible.length === 0 ? (
           // No parts in the list, so there is nothing to narrow down.
           <Typography.Text type="secondary">No filters for these results.</Typography.Text>

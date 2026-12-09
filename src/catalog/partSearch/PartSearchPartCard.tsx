@@ -133,7 +133,7 @@ export function PartSearchPartCard({ item, onOpen }: { item: PartSearchPart; onO
             // `pretty` keeps a single word from ending up alone on the last line.
             style={{
               ...hydraTextStyleToReactCss(hydraBaseNormal),
-              color: token.colorTextSecondary,
+              color: token.colorTextDescription,
               margin: 0,
               textWrap: 'pretty',
             }}
