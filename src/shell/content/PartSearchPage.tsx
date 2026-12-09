@@ -1,10 +1,9 @@
 import {
   AppstoreOutlined,
   DownloadOutlined,
-  LeftOutlined,
   TableOutlined,
 } from "@ant-design/icons";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   useLocation,
   useNavigate,
@@ -145,17 +144,9 @@ export function PartSearchPage() {
     : DEFAULT_PAGE_SIZE;
   const [queryDraft, setQueryDraft] = useState(query);
   useEffect(() => setQueryDraft(query), [query]);
-  // Long category levels: only the first rows show until "Show all"; a filter field finds a tile by name. Both reset
-  // when the level changes.
-  const pathKey = path.join("/");
-  const [categoryFilter, setCategoryFilter] = useState("");
-  const [categoriesExpanded, setCategoriesExpanded] = useState(false);
-  // V2: the category panel can be closed while its category still filters the results. Opening a tile shows it again.
-  const [categoryPanelClosed, setCategoryPanelClosed] = useState(false);
-  useEffect(() => {
-    setCategoryFilter("");
-    setCategoriesExpanded(false);
-  }, [pathKey]);
+  // The top category whose dropdown panel is open (V1 and V2). Opening one does not filter; picking in it does.
+  const [openFamilyId, setOpenFamilyId] = useState<string | null>(null);
+  const closeFamily = useCallback(() => setOpenFamilyId(null), []);
 
   /** Writes the URL. Category moves push (Back goes up a level); everything else replaces. Page goes back to 1. */
   const update = (
@@ -254,25 +245,13 @@ export function PartSearchPage() {
         matchesPartSearchQuery(p, query) &&
         matchesPartSearchFilters(p, filters),
     ).length;
-  // Photo cards for the next level down. Empty on the last level.
-  const childNodes = nodes.length ? nodes[nodes.length - 1].children : PART_SEARCH_TREE;
-  const categoryCards: PartSearchCategoryCard[] = childNodes.map((node) => ({
+  // The six top categories. Both versions show them as tiles; a tile opens a dropdown panel with every level below it.
+  const topCards: PartSearchCategoryCard[] = PART_SEARCH_TREE.map((node) => ({
     id: node.id,
     label: node.label,
-    image: partSearchNodeImage(validPath, node),
-    count: countIn([...validPath, node.id]),
+    image: partSearchNodeImage([], node),
+    count: countIn([node.id]),
   }));
-  // Up to 2 rows of 6 show at once; a longer level gets "Show all N categories" and the filter field.
-  const categoryLimit = 12;
-  const manyCategories = categoryCards.length > categoryLimit;
-  const categoryQuery = categoryFilter.trim().toLowerCase();
-  const matchedCategoryCards = categoryQuery
-    ? categoryCards.filter((card) => card.label.toLowerCase().includes(categoryQuery))
-    : categoryCards;
-  const collapsibleCategories = manyCategories && !categoryQuery;
-  const shownCategoryCards =
-    collapsibleCategories && !categoriesExpanded ? matchedCategoryCards.slice(0, categoryLimit) : matchedCategoryCards;
-  const parentLabel = nodes.length > 1 ? nodes[nodes.length - 2].label : "all categories";
 
   const total = results.length;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -365,7 +344,8 @@ export function PartSearchPage() {
     );
   };
 
-  // The list fades in when the level changes (`key` restarts it); a new search or filter does not replay it.
+  // The list fades in when the category changes (`key` restarts it); a new search or filter does not replay it.
+  const pathKey = path.join("/");
   const renderGrid = () => (
     <div
       key={pathKey}
@@ -499,67 +479,48 @@ export function PartSearchPage() {
                     onChange={(value) => update({ view: value === "cards" ? null : value }, { keepPage: true })}
                   />
   );
-  // V1 categories: open a tile to move one level down; Back goes up.
+  // The dropdown panel of the open top category, the same on V1 and V2 (Ivan, 9 Dec 2026): it lies over the content, so
+  // nothing moves. Opening a tile does not filter. Picking "All ..." or an item filters and closes it; the tile of the
+  // filtering category keeps a blue line, and opening it again shows the picked subcategory and item.
+  const openFamily = PART_SEARCH_TREE.find((node) => node.id === openFamilyId);
+  const categoryTiles = (variant: "compact" | "wide") => (
+    <PartSearchCategoryCards
+      variant={variant}
+      cards={topCards}
+      activeId={openFamily?.id}
+      currentId={validPath[0]}
+      onDismiss={closeFamily}
+      onOpen={(id) => setOpenFamilyId((openId) => (openId === id ? null : id))}
+      renderPanel={
+        openFamily
+          ? (joinedEdge) => (
+              <PartSearchCategoryPanel
+                node={openFamily}
+                path={validPath}
+                onSelect={(itemPath, keepOpen) => {
+                  goToPath(itemPath);
+                  if (!keepOpen) closeFamily();
+                }}
+                onClose={closeFamily}
+                countIn={countIn}
+                extra={revitDownload}
+                joinedEdge={joinedEdge}
+              />
+            )
+          : undefined
+      }
+    />
+  );
+  // V1 categories: the six top tiles under the page title.
   const categoriesSection = (
     <Flex vertical gap={token.paddingXS} role="region" aria-label="Categories">
-              {/* Top level: "Browse by Categories". Inside a category: a Back button above (one level up; from the first level
-                  that is all categories), then the category's name. The path itself is in the page breadcrumb. */}
-              {validPath.length > 0 ? (
-                <div>
-                  <Button
-                    icon={<LeftOutlined />}
-                    aria-label={`Back to ${parentLabel}`}
-                    onClick={() => goToPath(validPath.slice(0, -1))}
-                  >
-                    {validPath.length > 1 ? `Back to ${parentLabel}` : "Back"}
-                  </Button>
-                </div>
-              ) : null}
-              <Flex align="center" gap={token.marginSM} style={{ minHeight: token.controlHeight }}>
-                <Typography.Title
-                  level={2}
-                  style={{
-                    ...hydraTextStyleToReactCss(hydraTitleHeading5),
-                    margin: 0,
-                    textWrap: "balance",
-                    flex: 1,
-                  }}
-                >
-                  {scopeLabel || "Browse by Categories"}
-                </Typography.Title>
-                {manyCategories ? (
-                  <AppSearchInput
-                    allowClear
-                    size="middle"
-                    aria-label="Filter categories"
-                    placeholder={`Filter ${categoryCards.length} categories`}
-                    value={categoryFilter}
-                    onChange={(event) => setCategoryFilter(event.target.value)}
-                    style={{ flex: "none", width: token.controlHeight * 8 }}
-                  />
-                ) : null}
-                {revitDownload}
-              </Flex>
-              {shownCategoryCards.length > 0 ? (
-                <PartSearchCategoryCards
-                  cards={shownCategoryCards}
-                  onOpen={(id) => goToPath([...validPath, id])}
-                />
-              ) : null}
-              {categoryQuery && matchedCategoryCards.length === 0 ? (
-                <Typography.Text style={{ color: token.colorTextSecondary }}>
-                  {`No category matches "${categoryFilter.trim()}". `}
-                  <Typography.Link onClick={() => setCategoryFilter("")}>Clear</Typography.Link>
-                </Typography.Text>
-              ) : null}
-              {collapsibleCategories ? (
-                <div>
-                  <Button type="link" style={{ paddingInline: 0 }} onClick={() => setCategoriesExpanded((open) => !open)}>
-                    {categoriesExpanded ? "Show fewer" : `Show all ${categoryCards.length} categories`}
-                  </Button>
-                </div>
-              ) : null}
-            </Flex>
+      <Flex align="center" gap={token.marginSM} style={{ minHeight: token.controlHeight }}>
+        <Typography.Title level={2} style={{ ...hydraTextStyleToReactCss(hydraTitleHeading5), margin: 0, flex: 1 }}>
+          Browse by Categories
+        </Typography.Title>
+      </Flex>
+      {categoryTiles("compact")}
+    </Flex>
   );
   // UX-007: card padding 0; toolbar, results and footer carry the spacing.
   const resultsCard = (
@@ -686,10 +647,7 @@ export function PartSearchPage() {
     </div>
   );
 
-  // V2 categories (Lucas, 9 Dec 2026): the six top categories always stay in one grid. A tile opens its panel in place,
-  // under the grid, with every level below it, and filters the results to that category. Opening the open tile again
-  // closes or reopens its panel.
-  const openTopNode = nodes[0];
+  // V2 categories (Lucas and Ivan, 9 Dec 2026): the same tiles and dropdown, with the Fabrication ITM download beside the title.
   const v2CategoriesSection = (
     <Flex vertical gap={token.paddingXS} role="region" aria-label="Categories">
       <Flex align="center" justify="space-between" gap={token.marginSM} wrap="wrap" style={{ minHeight: token.controlHeight }}>
@@ -707,33 +665,7 @@ export function PartSearchPage() {
           Download Fabrication ITM content
         </Button>
       </Flex>
-      <PartSearchCategoryCards
-        variant="wide"
-        cards={PART_SEARCH_TREE.map((node) => ({
-          id: node.id,
-          label: node.label,
-          image: partSearchNodeImage([], node),
-          count: countIn([node.id]),
-        }))}
-        activeId={openTopNode && !categoryPanelClosed ? openTopNode.id : undefined}
-        onOpen={(id) => {
-          if (openTopNode?.id === id) setCategoryPanelClosed((closed) => !closed);
-          else {
-            setCategoryPanelClosed(false);
-            goToPath([id]);
-          }
-        }}
-      />
-      {openTopNode && !categoryPanelClosed ? (
-        <PartSearchCategoryPanel
-          node={openTopNode}
-          path={validPath}
-          onSelect={goToPath}
-          onClose={() => setCategoryPanelClosed(true)}
-          countIn={countIn}
-          extra={revitDownload}
-        />
-      ) : null}
+      {categoryTiles("wide")}
     </Flex>
   );
 
