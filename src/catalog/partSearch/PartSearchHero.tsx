@@ -24,12 +24,13 @@ export function PartSearchHero({ value, onChange, onSearch, onClear }: Props) {
   const { token } = theme.useToken();
   const { colorMode } = useHydraColorMode();
   const bandWidth = token.sizeUnit * 100;
-  const bandHeight = token.sizeUnit * 43;
+  const bandHeight = token.sizeUnit * 42.5;
 
   return (
     <Flex
       vertical
       justify="center"
+      align="center"
       gap={token.margin}
       style={{
         position: 'relative',
@@ -39,7 +40,8 @@ export function PartSearchHero({ value, onChange, onSearch, onClear }: Props) {
         background: sidebarSemanticsFor(colorMode).colorSidebar,
       }}
     >
-      {/* Figma "Band · blue": 400 x 172 from the top right; the hero cuts off the bottom. */}
+      {/* Figma 11423:4720. "Band · blue": 400 x 170 at the top right. "Corner · light": 200 x 120 at the top left. The hero
+          cuts off what is below its own height. */}
       <img
         alt=""
         aria-hidden
@@ -48,21 +50,13 @@ export function PartSearchHero({ value, onChange, onSearch, onClear }: Props) {
         height={bandHeight}
         style={{ position: 'absolute', insetBlockStart: 0, insetInlineEnd: 0, pointerEvents: 'none' }}
       />
-      {/* Figma "Band · blue" 11441:2243: the same shape at 40% opacity, turned 180°, 130 px past the left edge and
-          22 px above the top, so only its lower left corner shows. */}
       <img
         alt=""
         aria-hidden
-        src="/assets/catalog/part-search/hero-band-blue-faint.svg"
-        width={bandWidth}
-        height={bandHeight}
-        style={{
-          position: 'absolute',
-          insetBlockStart: -(token.sizeUnit * 5 + token.lineWidth * 2),
-          insetInlineStart: -(token.sizeUnit * 32 + token.lineWidth * 2),
-          transform: 'rotate(180deg)',
-          pointerEvents: 'none',
-        }}
+        src="/assets/catalog/part-search/hero-corner-light.svg"
+        width={bandWidth / 2}
+        height={token.sizeUnit * 30}
+        style={{ position: 'absolute', insetBlockStart: 0, insetInlineStart: 0, pointerEvents: 'none' }}
       />
       <Typography.Title
         level={1}
@@ -70,13 +64,14 @@ export function PartSearchHero({ value, onChange, onSearch, onClear }: Props) {
           ...hydraTextStyleToReactCss(hydraTitleHeading3),
           position: 'relative',
           margin: 0,
+          textAlign: 'center',
           color: token.colorTextLightSolid,
         }}
       >
         One Part Search. Every ConnectED Workflow.
       </Typography.Title>
-      <Flex align="center" gap={token.margin} wrap="wrap" style={{ position: 'relative' }}>
-        <Flex role="search" align="center" gap={token.paddingXS} style={{ flex: `1 1 ${SEARCH_ROW_WIDTH / 2}px`, maxWidth: SEARCH_ROW_WIDTH }}>
+      <Flex align="center" justify="center" style={{ position: 'relative', width: '100%' }}>
+        <Flex role="search" align="center" gap={token.paddingXS} style={{ width: '100%', maxWidth: SEARCH_ROW_WIDTH }}>
           <AppSearchInput
             allowClear
             size="large"
