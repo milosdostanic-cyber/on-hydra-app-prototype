@@ -1,5 +1,5 @@
 import { hydraBaseNormal, hydraTextStyleToReactCss, hydraTitleHeading5 } from '../../theme/hydraTypography';
-import { Card, Checkbox, Flex, Form, Select, Typography, theme } from '../../ui/antd';
+import { Card, Checkbox, Flex, Form, Select, Tooltip, Typography, theme } from '../../ui/antd';
 import {
   comparePartSearchFilterValues,
   countActivePartSearchFilters,
@@ -65,6 +65,20 @@ function FilterSelect({
         onChange={onChange}
         options={rows}
         maxTagCount="responsive"
+        // "+ 2 ..." hides some picked values. The tooltip lists them, one per line, so the user can see what is picked.
+        maxTagPlaceholder={(omitted) => (
+          <Tooltip
+            title={
+              <Flex vertical gap={token.marginXXS}>
+                {omitted.map((item) => (
+                  <span key={String(item.value)}>{String(item.label)}</span>
+                ))}
+              </Flex>
+            }
+          >
+            <span>+ {omitted.length} ...</span>
+          </Tooltip>
+        )}
         menuItemSelectedIcon={null}
         showSearch={
           groupKey === 'size'
