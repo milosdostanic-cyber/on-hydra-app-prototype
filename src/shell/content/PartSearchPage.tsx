@@ -692,19 +692,21 @@ export function PartSearchPage() {
   const openTopNode = nodes[0];
   const v2CategoriesSection = (
     <Flex vertical gap={token.paddingXS} role="region" aria-label="Categories">
-      <Typography.Title
-        level={2}
-        style={{
-          ...hydraTextStyleToReactCss(hydraTitleHeading5),
-          margin: 0,
-          minHeight: token.controlHeight,
-          display: "flex",
-          alignItems: "center",
-          color: token.colorLinkHover,
-        }}
-      >
-        Browse by Categories
-      </Typography.Title>
+      <Flex align="center" justify="space-between" gap={token.marginSM} wrap="wrap" style={{ minHeight: token.controlHeight }}>
+        <Typography.Title
+          level={2}
+          style={{ ...hydraTextStyleToReactCss(hydraTitleHeading5), margin: 0, color: token.colorLinkHover }}
+        >
+          Browse by Categories
+        </Typography.Title>
+        {/* Default (outlined) button: more visible than a link, but not primary, so Search stays the main action. */}
+        <Button
+          icon={<DownloadOutlined />}
+          onClick={() => message.info("Stub: the full ASC database (Fabrication ITM) would download.")}
+        >
+          Download Fabrication ITM content
+        </Button>
+      </Flex>
       <PartSearchCategoryCards
         variant="wide"
         cards={PART_SEARCH_TREE.map((node) => ({

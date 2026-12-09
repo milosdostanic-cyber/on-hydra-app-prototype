@@ -1,9 +1,8 @@
-import { DownloadOutlined } from '@ant-design/icons';
 
 import { useHydraColorMode } from '../../context/HydraThemeContext';
 import { sidebarSemanticsFor } from '../../theme/sidebarSemantics';
 import { hydraTextStyleToReactCss, hydraTitleHeading3 } from '../../theme/hydraTypography';
-import { AppSearchInput, Button, Flex, Typography, message, theme } from '../../ui/antd';
+import { AppSearchInput, Button, Flex, Typography, theme } from '../../ui/antd';
 
 type Props = {
   value: string;
@@ -18,8 +17,8 @@ const SEARCH_ROW_WIDTH = 942;
 /**
  * V2 hero (Figma Part Search - RSFC 11435:5484): a navy band the full width of the content area, right under the
  * breadcrumb, with the title and the search. One search for every module, so the results card has no search row of its
- * own. "Download Fabrication ITM content" is a link at the end of the search row, not a button (Lucas, 9 Dec 2026): it
- * is a side action and must not compete with Search.
+ * own. "Download Fabrication ITM content" is not here: it is a link on the "Browse by Categories" row (Miloš, 9 Dec 2026),
+ * so it cannot be cut off beside the search on a narrow screen.
  */
 export function PartSearchHero({ value, onChange, onSearch, onClear }: Props) {
   const { token } = theme.useToken();
@@ -95,16 +94,6 @@ export function PartSearchHero({ value, onChange, onSearch, onClear }: Props) {
             Search
           </Button>
         </Flex>
-        {/* Same height as the search (large), pushed to the right edge. White, because it sits on navy. */}
-        <Button
-          type="link"
-          size="large"
-          icon={<DownloadOutlined />}
-          onClick={() => message.info('Stub: the full ASC database (Fabrication ITM) would download.')}
-          style={{ marginInlineStart: 'auto', paddingInline: 0, color: token.colorTextLightSolid }}
-        >
-          Download Fabrication ITM content
-        </Button>
       </Flex>
     </Flex>
   );
