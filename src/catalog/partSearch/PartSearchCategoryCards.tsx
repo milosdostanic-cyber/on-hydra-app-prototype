@@ -1,4 +1,3 @@
-import { RightOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
 
 import { hydraBaseMedium, hydraFontFamilyName, hydraTextStyleToReactCss } from '../../theme/hydraTypography';
@@ -17,23 +16,49 @@ type Props = {
   onOpen: (id: string) => void;
 };
 
-const TILES_PER_ROW = 4;
+/** The six top-level categories fit in one row. Deeper levels use the same row length, so tiles keep their width. */
+const TILES_PER_ROW = 6;
+/** A name may use up to 3 lines before the tile is made wider. */
+const MAX_NAME_LINES = 3;
+
+/** Width of the longest word in `label`: no tile gets narrower than this, so a word is never split. */
+function longestWordWidth(label: string, font: string): number {
+  const context = document.createElement('canvas').getContext('2d');
+  if (!context) return 0;
+  context.font = font;
+  return Math.ceil(Math.max(...label.split(' ').map((word) => context.measureText(word).width)));
+}
 
 /**
- * Narrowest text width that keeps `label` on at most 2 lines: the best split point between two words, measured
- * with the tile's font. A single word returns its own width.
+ * Narrowest text width that keeps `label` on at most `maxLines` lines, measured with the tile's font. Words are never
+ * split, so a single long word sets the lower limit.
  */
-function twoLineTextWidth(label: string, font: string): number {
+function narrowestTextWidth(label: string, font: string, maxLines: number): number {
   const context = document.createElement('canvas').getContext('2d');
   if (!context) return 0;
   context.font = font;
   const words = label.split(' ');
   const width = (text: string) => context.measureText(text).width;
-  let best = width(label);
-  for (let i = 1; i < words.length; i += 1) {
-    best = Math.min(best, Math.max(width(words.slice(0, i).join(' ')), width(words.slice(i).join(' '))));
+  const linesAt = (limit: number) => {
+    let lines = 1;
+    let line = '';
+    for (const word of words) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && width(next) > limit) {
+        lines += 1;
+        line = word;
+      } else line = next;
+    }
+    return lines;
+  };
+  let low = Math.max(...words.map(width));
+  let high = width(label);
+  while (high - low > 0.5) {
+    const mid = (low + high) / 2;
+    if (linesAt(mid) <= maxLines) high = mid;
+    else low = mid;
   }
-  return Math.ceil(best);
+  return Math.ceil(high);
 }
 
 /**
@@ -53,17 +78,19 @@ function useFontLoaded(font: string): boolean {
 }
 
 /**
- * Category tile: a square photo touching the left, top and bottom edges, the full name, and a chevron on the right.
- * The name is never cut. The tile is as wide as its share of the row, and wider only when the name would need 3
- * lines (see `PartSearchCategoryCards`). White, light shadow; the border turns blue on hover.
+ * Category tile: a square 60 × 60 photo touching the left, top and bottom edges and the full name, up to 3 lines. There is no
+ * chevron, so six tiles fit in one row; the whole tile is the button. White, light shadow; the border turns blue on
+ * hover.
  */
 function CategoryTile({
   card,
   minWidth,
+  flex,
   onOpen,
 }: {
   card: PartSearchCategoryCard;
   minWidth: number;
+  flex: string;
   onOpen: () => void;
 }) {
   const { token } = theme.useToken();
@@ -82,11 +109,11 @@ function CategoryTile({
       onFocus={() => setHover(true)}
       onBlur={() => setHover(false)}
       style={{
-        flex: '1 1 0',
+        flex,
         minWidth,
         display: 'flex',
         alignItems: 'center',
-        height: size + token.lineWidth * 2,
+        minHeight: size + token.lineWidth * 2,
         padding: 0,
         overflow: 'hidden',
         textAlign: 'start',
@@ -120,59 +147,71 @@ function CategoryTile({
           ...hydraTextStyleToReactCss(hydraBaseMedium),
           flex: 1,
           minWidth: 0,
+          display: 'flex',
+          alignItems: 'center',
           paddingInline: `${token.paddingXS}px ${token.paddingXXS}px`,
           color: token.colorText,
-          // `balance` splits a 2-line name into two even lines, so no word sits alone on the second line.
+          // `balance` splits a 2 or 3-line name into even lines, so no word sits alone on the last line.
           textWrap: 'balance',
         }}
       >
         {card.label}
       </span>
-      <RightOutlined
-        aria-hidden
-        style={{ flex: 'none', marginInlineEnd: token.paddingXS, fontSize: token.fontSizeSM, color: token.colorTextTertiary }}
-      />
     </button>
   );
 }
 
 /**
- * "Browse by Categories" rows: tiles for the categories one level down, four to a row, 8 px apart. Tiles in a row
- * share its width equally. When a name would need 3 lines, that tile gets the smallest width that keeps it on 2,
- * and the other tiles share what is left. A short last row keeps the same tile width as a full one. On the last
- * level there is nothing to open, so the page hides the rows.
+ * "Browse by Categories" rows: tiles for the categories one level down, six to a row, 8 px apart. In a full row each
+ * tile wants the width that keeps its name on 3 lines. When the row is too short for that, the tiles shrink in
+ * proportion, never below their longest word, so six tiles always fit in one row and a very long name gets more lines. A short row keeps the width of one sixth
+ * of the row. On the last level there is nothing to open, so the page hides the rows.
  */
 export function PartSearchCategoryCards({ cards, onOpen }: Props) {
   const { token } = theme.useToken();
   const font = `${hydraBaseMedium.fontWeight} ${hydraBaseMedium.fontSize}px ${hydraFontFamilyName}`;
   const fontLoaded = useFontLoaded(font);
-  // Everything on the tile besides the name: photo, its border, text padding, chevron and the tile border.
-  const chrome =
-    token.sizeUnit * 15 +
-    token.lineWidth * 3 +
-    token.paddingXS +
-    token.paddingXXS +
-    token.fontSizeSM +
-    token.paddingXS;
+  // Everything on the tile besides the name: photo, its border, text padding on both sides and the tile border.
+  const chrome = token.sizeUnit * 15 + token.lineWidth * 3 + token.paddingXS + token.paddingXXS;
+  // Recomputed when the font loads (`fontLoaded`); a 2 px margin covers rounding between canvas and layout.
+  const roundUp = (width: number) => Math.ceil((chrome + width + 2) / token.sizeUnit) * token.sizeUnit;
   const minWidthOf = (label: string) => {
-    // Recomputed when the font loads (`fontLoaded`); a 2 px margin covers rounding between canvas and layout.
     void fontLoaded;
-    return Math.ceil((chrome + twoLineTextWidth(label, font) + 2) / token.sizeUnit) * token.sizeUnit;
+    return roundUp(longestWordWidth(label, font));
   };
+  const idealWidthOf = (label: string) => {
+    void fontLoaded;
+    return roundUp(narrowestTextWidth(label, font, MAX_NAME_LINES));
+  };
+  const gap = token.marginXS;
+  const share = `calc((100% - ${gap * (TILES_PER_ROW - 1)}px) / ${TILES_PER_ROW})`;
   const rows: PartSearchCategoryCard[][] = [];
   for (let i = 0; i < cards.length; i += TILES_PER_ROW) rows.push(cards.slice(i, i + TILES_PER_ROW));
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: token.marginXS }}>
-      {rows.map((row) => (
-        <div key={row[0].id} style={{ display: 'flex', gap: token.marginXS }}>
-          {row.map((card) => (
-            <CategoryTile key={card.id} card={card} minWidth={minWidthOf(card.label)} onOpen={() => onOpen(card.id)} />
-          ))}
-          {Array.from({ length: TILES_PER_ROW - row.length }, (_, i) => (
-            <span key={`gap-${i}`} aria-hidden style={{ flex: '1 1 0' }} />
-          ))}
-        </div>
-      ))}
+    <div style={{ display: 'flex', flexDirection: 'column', gap }}>
+      {rows.map((row) => {
+        const full = row.length === TILES_PER_ROW;
+        return (
+          <div key={row[0].id} style={{ display: 'flex', gap }}>
+            {row.map((card) => {
+              const minWidth = minWidthOf(card.label);
+              const ideal = idealWidthOf(card.label);
+              return (
+                <CategoryTile
+                  key={card.id}
+                  card={card}
+                  minWidth={minWidth}
+                  // Full row: every tile wants the width that keeps its name on 3 lines. If the row is too short for
+                  // all of them, each shrinks in proportion, down to its longest word. Short row: one sixth of the
+                  // row, or the name's width if that is more.
+                  flex={full ? `1 1 ${ideal}px` : `0 1 max(${ideal}px, ${share})`}
+                  onOpen={() => onOpen(card.id)}
+                />
+              );
+            })}
+          </div>
+        );
+      })}
     </div>
   );
 }

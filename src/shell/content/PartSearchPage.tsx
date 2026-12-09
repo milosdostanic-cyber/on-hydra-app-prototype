@@ -253,8 +253,8 @@ export function PartSearchPage() {
     image: partSearchNodeImage(validPath, node),
     count: countIn([...validPath, node.id]),
   }));
-  // Up to 2 rows of 4 show at once; a longer level gets "Show all N categories" and the filter field.
-  const categoryLimit = 8;
+  // Up to 2 rows of 6 show at once; a longer level gets "Show all N categories" and the filter field.
+  const categoryLimit = 12;
   const manyCategories = categoryCards.length > categoryLimit;
   const categoryQuery = categoryFilter.trim().toLowerCase();
   const matchedCategoryCards = categoryQuery
