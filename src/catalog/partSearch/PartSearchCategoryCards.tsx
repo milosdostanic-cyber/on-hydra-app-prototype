@@ -48,9 +48,6 @@ export const PART_SEARCH_MOTION_CSS = `
 
 /** The six top-level categories fit in one row. Deeper levels use the same row length, so tiles keep their width. */
 const TILES_PER_ROW = 6;
-/** A name may use up to 3 lines before the tile is made wider. */
-const MAX_NAME_LINES = 3;
-
 /** Width of the longest word in `label`: no tile gets narrower than this, so a word is never split. */
 function longestWordWidth(label: string, font: string): number {
   const context = document.createElement("canvas").getContext("2d");
@@ -63,10 +60,24 @@ function longestWordWidth(label: string, font: string): number {
   );
 }
 
-/**
- * Narrowest text width that keeps `label` on at most `maxLines` lines, measured with the tile's font. Words are never
- * split, so a single long word sets the lower limit.
- */
+/** Lines `label` takes in a text box `limit` px wide, measured with the tile's font. Words are never split. */
+function linesAt(label: string, font: string, limit: number): number {
+  const context = document.createElement("canvas").getContext("2d");
+  if (!context) return 1;
+  context.font = font;
+  let lines = 1;
+  let line = "";
+  for (const word of label.split(" ")) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && context.measureText(next).width > limit) {
+      lines += 1;
+      line = word;
+    } else line = next;
+  }
+  return lines;
+}
+
+/** Narrowest text width that keeps `label` on at most `maxLines` lines. A single long word sets the lower limit. */
 function narrowestTextWidth(
   label: string,
   font: string,
@@ -75,25 +86,13 @@ function narrowestTextWidth(
   const context = document.createElement("canvas").getContext("2d");
   if (!context) return 0;
   context.font = font;
-  const words = label.split(" ");
-  const width = (text: string) => context.measureText(text).width;
-  const linesAt = (limit: number) => {
-    let lines = 1;
-    let line = "";
-    for (const word of words) {
-      const next = line ? `${line} ${word}` : word;
-      if (line && width(next) > limit) {
-        lines += 1;
-        line = word;
-      } else line = next;
-    }
-    return lines;
-  };
-  let low = Math.max(...words.map(width));
-  let high = width(label);
+  let low = Math.max(
+    ...label.split(" ").map((word) => context.measureText(word).width),
+  );
+  let high = context.measureText(label).width;
   while (high - low > 0.5) {
     const mid = (low + high) / 2;
-    if (linesAt(mid) <= maxLines) high = mid;
+    if (linesAt(label, font, mid) <= maxLines) high = mid;
     else low = mid;
   }
   return Math.ceil(high);
@@ -190,8 +189,8 @@ function CategoryTile({
         // Above the dropdown panel, so the tile covers the panel's top line where the two join.
         zIndex: joined ? token.zIndexPopupBase + 1 : undefined,
         marginBlockEnd: joined ? -join : undefined,
-        // V2 tiles sit in a grid of equal columns, so they never need a max width of their own.
-        width: wide ? "100%" : undefined,
+        // Tiles sit in a grid of equal columns, so they never need a max width of their own.
+        width: "100%",
         gap: wide ? token.paddingSM : undefined,
         padding: 0,
         paddingBlockEnd: joined ? join : 0,
@@ -362,23 +361,23 @@ export function PartSearchCategoryCards({
   }, [activeId, onDismiss]);
   const font = `${hydraBaseMedium.fontWeight} ${hydraBaseMedium.fontSize}px ${hydraFontFamilyName}`;
   const fontLoaded = useFontLoaded(font);
-  // Everything on the tile besides the name: photo, its border, text padding on both sides and the tile border.
-  const chrome =
-    token.sizeUnit * 15 +
-    token.lineWidth * 3 +
-    token.paddingXS +
-    token.paddingXXS;
-  // Recomputed when the font loads (`fontLoaded`); a 2 px margin covers rounding between canvas and layout.
-  const roundUp = (width: number) =>
-    Math.ceil((chrome + width + 2) / token.sizeUnit) * token.sizeUnit;
-  const minWidthOf = (label: string) => {
-    void fontLoaded;
-    return roundUp(longestWordWidth(label, font));
-  };
-  const idealWidthOf = (label: string) => {
-    void fontLoaded;
-    return roundUp(narrowestTextWidth(label, font, MAX_NAME_LINES));
-  };
+  const isWide = variant === "wide";
+  // Everything on the tile besides the name: photo, its border, the text padding on both sides and the tile border.
+  const chrome = isWide
+    ? token.sizeUnit * 20 + token.lineWidth + token.paddingSM + token.paddingXS
+    : token.sizeUnit * 15 +
+      token.lineWidth * 3 +
+      token.paddingXS +
+      token.paddingXXS;
+  // Tile width for a text box `textWidth` wide; recomputed when the font loads (`fontLoaded`). 2 px cover rounding
+  // between canvas and layout.
+  void fontLoaded;
+  const tileWidthFor = (textWidth: number) =>
+    Math.ceil((chrome + textWidth + 2) / token.sizeUnit) * token.sizeUnit;
+  // The narrowest a tile may get: the longest word of any name, because a word is never split.
+  const longestWord = cards.length
+    ? Math.max(...cards.map((card) => longestWordWidth(card.label, font)))
+    : 0;
   const gap = token.marginXS;
   const activeIndex = cards.findIndex((card) => card.id === activeId);
   const panel = renderPanel && activeIndex >= 0;
@@ -396,59 +395,58 @@ export function PartSearchCategoryCards({
         {renderPanel(joinedEdge)}
       </div>
     ) : null;
-  if (variant === "wide") {
-    // V2 (Lucas, 9 Dec 2026): equal columns, so no tile is wider than the others, and every row is full: 6 in one row,
-    // else 3 + 3, else 2 + 2 + 2. A tile needs at least 220 px.
-    const minTile = token.sizeUnit * 55;
-    const fits = (columns: number) =>
-      columns * minTile + (columns - 1) * gap <= gridWidth;
-    const columns =
-      gridWidth === 0 ? TILES_PER_ROW : ([6, 3, 2].find(fits) ?? 1);
-    const lastRowStart = Math.floor((cards.length - 1) / columns) * columns;
-    const joinedIndex = panel && activeIndex >= lastRowStart ? activeIndex : -1;
-    const column = joinedIndex % columns;
-    const joinedEdge =
-      joinedIndex < 0
-        ? undefined
-        : column === 0
-          ? "start"
-          : column === columns - 1
-            ? "end"
-            : undefined;
-    return (
-      <div
-        ref={gridRef}
-        style={{
-          position: "relative",
-          display: "grid",
-          gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-          gap,
-        }}
-      >
-        <style>{PART_SEARCH_MOTION_CSS}</style>
-        {cards.map((card, index) => (
-          <CategoryTile
-            key={card.id}
-            card={card}
-            index={index}
-            wide
-            active={card.id === activeId}
-            current={card.id === currentId}
-            joined={index === joinedIndex}
-            panelGap={gap}
-            minWidth={0}
-            flex="none"
-            onOpen={() => onOpen(card.id)}
-          />
-        ))}
-        {dropdownWith(joinedEdge)}
-      </div>
-    );
-  }
-  const share = `calc((100% - ${gap * (TILES_PER_ROW - 1)}px) / ${TILES_PER_ROW})`;
+  // Equal columns on V1 and V2 (Lucas, 9 Dec 2026): 6 in one row, else 3 + 3, else 2 + 2 + 2. A V2 tile needs at least
+  // 220 px; a V1 tile the width of its longest word.
+  const minTile = isWide ? token.sizeUnit * 55 : tileWidthFor(longestWord);
+  const fits = (columns: number) =>
+    columns * minTile + (columns - 1) * gap <= gridWidth;
+  const columns = gridWidth === 0 ? TILES_PER_ROW : ([6, 3, 2].find(fits) ?? 1);
+  const lastRowStart = Math.floor((cards.length - 1) / columns) * columns;
+  const joinedIndex =
+    isWide && panel && activeIndex >= lastRowStart ? activeIndex : -1;
+  const column = joinedIndex % columns;
+  const joinedEdge =
+    joinedIndex < 0
+      ? undefined
+      : column === 0
+        ? "start"
+        : column === columns - 1
+          ? "end"
+          : undefined;
+  /**
+   * Widths of one row (Miloš, 9 Dec 2026). Tiles are equal. A name that would take 3 lines at that width gets exactly the
+   * width it needs for 2 lines, and the other tiles of the row shrink by the same total, equally, but never below the
+   * longest word. Nothing is measured before the grid has a width.
+   */
+  const rowColumns = (row: PartSearchCategoryCard[]): string => {
+    if (gridWidth === 0) return `repeat(${columns}, minmax(0, 1fr))`;
+    const equal = (gridWidth - gap * (columns - 1)) / columns;
+    const grows = row.map((card) => {
+      if (linesAt(card.label, font, equal - chrome) < 3) return 0;
+      return Math.max(
+        0,
+        tileWidthFor(narrowestTextWidth(card.label, font, 2)) - equal,
+      );
+    });
+    const growing = grows.filter((extra) => extra > 0).length;
+    const others = row.length - growing;
+    const wanted = grows.reduce((sum, extra) => sum + extra, 0);
+    // The others may shrink down to the narrowest tile; if that is not enough, every growth is cut back evenly.
+    const room = others * Math.max(0, equal - tileWidthFor(longestWord));
+    const scale = wanted > 0 && others > 0 ? Math.min(1, room / wanted) : 0;
+    const give = wanted * scale;
+    return row
+      .map((_, index) =>
+        grows[index] > 0
+          ? equal + grows[index] * scale
+          : equal - (others ? give / others : 0),
+      )
+      .map((width) => `${Math.round(width * 100) / 100}px`)
+      .join(" ");
+  };
   const rows: PartSearchCategoryCard[][] = [];
-  for (let i = 0; i < cards.length; i += TILES_PER_ROW)
-    rows.push(cards.slice(i, i + TILES_PER_ROW));
+  for (let i = 0; i < cards.length; i += columns)
+    rows.push(cards.slice(i, i + columns));
   return (
     <div
       ref={gridRef}
@@ -460,35 +458,32 @@ export function PartSearchCategoryCards({
       }}
     >
       <style>{PART_SEARCH_MOTION_CSS}</style>
-      {rows.map((row, rowIndex) => {
-        const full = row.length === TILES_PER_ROW;
-        return (
-          <div key={row[0].id} style={{ display: "flex", gap }}>
-            {row.map((card, column) => {
-              const minWidth = minWidthOf(card.label);
-              const ideal = idealWidthOf(card.label);
-              return (
-                <CategoryTile
-                  key={card.id}
-                  card={card}
-                  index={rowIndex * TILES_PER_ROW + column}
-                  active={card.id === activeId}
-                  current={card.id === currentId}
-                  minWidth={minWidth}
-                  // Full row: every tile wants the width that keeps its name on 3 lines. If the row is too short for
-                  // all of them, each shrinks in proportion, down to its longest word. Short row: one sixth of the
-                  // row, or the name's width if that is more.
-                  flex={
-                    full ? `1 1 ${ideal}px` : `0 1 max(${ideal}px, ${share})`
-                  }
-                  onOpen={() => onOpen(card.id)}
-                />
-              );
-            })}
-          </div>
-        );
-      })}
-      {dropdownWith(undefined)}
+      {rows.map((row, rowIndex) => (
+        <div
+          key={row[0].id}
+          style={{ display: "grid", gridTemplateColumns: rowColumns(row), gap }}
+        >
+          {row.map((card, column) => {
+            const index = rowIndex * columns + column;
+            return (
+              <CategoryTile
+                key={card.id}
+                card={card}
+                index={index}
+                wide={isWide}
+                active={card.id === activeId}
+                current={card.id === currentId}
+                joined={index === joinedIndex}
+                panelGap={gap}
+                minWidth={0}
+                flex="none"
+                onOpen={() => onOpen(card.id)}
+              />
+            );
+          })}
+        </div>
+      ))}
+      {dropdownWith(joinedEdge)}
     </div>
   );
 }
