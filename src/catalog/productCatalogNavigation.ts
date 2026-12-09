@@ -4,6 +4,7 @@ import {
   catalogProductLine,
   catalogSubcategory,
 } from './productCatalogHierarchy.demo';
+import { resolvePartSearchPath } from './partSearch/partSearchCatalog.demo';
 
 export type ProductCatalogBreadcrumbSeg = { label: string; to?: string };
 
@@ -59,12 +60,36 @@ export function productCatalogSearchPath(projectId: string, query: string): stri
 }
 
 /**
+ * Part Search page: the one breadcrumb on the page. "Part Search", then each open category level from the `path`
+ * query. A level link keeps the search, filters, sort and view, and goes back to page 1. The page has no path of its
+ * own, so the user never sees two breadcrumbs.
+ */
+function partSearchBreadcrumbSegments(base: string, search: string): ProductCatalogBreadcrumbSeg[] {
+  const params = new URLSearchParams(search);
+  const nodes = resolvePartSearchPath((params.get('path') ?? '').split('/').filter(Boolean));
+  const linkTo = (depth: number) => {
+    const next = new URLSearchParams(params);
+    next.delete('page');
+    const path = nodes.slice(0, depth).map((node) => node.id);
+    if (path.length) next.set('path', path.join('/'));
+    else next.delete('path');
+    const query = next.toString();
+    return query ? `${base}?${query}` : base;
+  };
+  return [
+    { label: 'Part Search', to: nodes.length ? linkTo(0) : undefined },
+    ...nodes.map((node, index) => ({ label: node.label, to: index < nodes.length - 1 ? linkTo(index + 1) : undefined })),
+  ];
+}
+
+/**
  * Breadcrumb trail for `/projects/:id/catalog/*` (Part Search product hierarchy).
  * Returns `null` when pathname is not under project product catalog.
  */
 export function buildProductCatalogBreadcrumbSegments(
   pathname: string,
   projectId: string,
+  search = '',
 ): ProductCatalogBreadcrumbSeg[] | null {
   const base = productCatalogHomePath(projectId);
   if (!pathname.startsWith(base)) return null;
@@ -74,7 +99,7 @@ export function buildProductCatalogBreadcrumbSegments(
   const homeSeg = { label: 'Home', to: base } as const;
 
   if (!tail || tail === '') {
-    return [moduleSeg, { label: 'Home' }];
+    return partSearchBreadcrumbSegments(base, search);
   }
 
   if (tail.startsWith('search')) {
