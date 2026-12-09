@@ -311,7 +311,6 @@ export function AppTopBar() {
               options={[
                 { value: 'v1', label: 'V1' },
                 { value: 'v2', label: 'V2' },
-                { value: 'v3', label: 'V3' },
               ]}
               onChange={setPartSearchVersion}
               style={{ flexShrink: 0 }}

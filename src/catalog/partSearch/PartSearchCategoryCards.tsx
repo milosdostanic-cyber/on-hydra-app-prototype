@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { hydraBaseMedium, hydraFontFamilyName, hydraTextStyleToReactCss } from '../../theme/hydraTypography';
 import { theme } from '../../ui/antd';
@@ -15,6 +15,8 @@ export type PartSearchCategoryCard = {
 type Props = {
   cards: PartSearchCategoryCard[];
   onOpen: (id: string) => void;
+  /** V2: the tile whose panel is open. It keeps the blue outline and tells screen readers it is expanded. */
+  activeId?: string;
   /** `wide` is the V2 layout: full-width row of 80 px tiles that wrap. Default is the V1 six-in-a-row tiles. */
   variant?: 'compact' | 'wide';
 };
@@ -102,6 +104,7 @@ function CategoryTile({
   onOpen,
   wide = false,
   index = 0,
+  active,
 }: {
   card: PartSearchCategoryCard;
   minWidth: number;
@@ -110,6 +113,8 @@ function CategoryTile({
   wide?: boolean;
   /** Position in the level: sets the delay of the enter animation. */
   index?: number;
+  /** V2 only. `undefined` on V1, where a tile opens a level instead of a panel. */
+  active?: boolean;
 }) {
   const { token } = theme.useToken();
   const [hover, setHover] = useState(false);
@@ -124,6 +129,7 @@ function CategoryTile({
       onClick={onOpen}
       disabled={empty}
       title={card.label}
+      aria-expanded={active}
       className="part-search-rise"
       aria-label={`${card.label}, ${card.count} ${card.count === 1 ? 'part' : 'parts'}`}
       onMouseEnter={() => setHover(true)}
@@ -141,7 +147,8 @@ function CategoryTile({
         display: 'flex',
         alignItems: 'center',
         minHeight: wide ? size : size + token.lineWidth * 2,
-        maxWidth: wide ? token.sizeUnit * 73 : undefined,
+        // V2 tiles sit in a grid of equal columns, so they never need a max width of their own.
+        width: wide ? '100%' : undefined,
         gap: wide ? token.paddingSM : undefined,
         padding: 0,
         overflow: 'hidden',
@@ -152,8 +159,11 @@ function CategoryTile({
         background: token.colorBgContainer,
         // V2 tile is exactly 80 px high (Figma), so its hover border is an inset outline instead of a border.
         border: wide ? 'none' : `${token.lineWidth}px ${token.lineType} ${hover && !empty ? token.colorPrimary : 'transparent'}`,
-        outline: wide && hover && !empty ? `${token.lineWidth}px ${token.lineType} ${token.colorPrimary}` : 'none',
-        outlineOffset: -token.lineWidth,
+        outline:
+          wide && (active || (hover && !empty))
+            ? `${active ? token.lineWidthBold : token.lineWidth}px ${token.lineType} ${token.colorPrimary}`
+            : 'none',
+        outlineOffset: -(active ? token.lineWidthBold : token.lineWidth),
         borderRadius: token.borderRadiusLG,
         boxShadow: token.boxShadowTertiary,
         // Press: the tile dips to 97 % while the mouse is down. Enter: rises in, staggered by position.
@@ -214,8 +224,17 @@ function CategoryTile({
  * proportion, never below their longest word, so six tiles always fit in one row and a very long name gets more lines. A short row keeps the width of one sixth
  * of the row. On the last level there is nothing to open, so the page hides the rows.
  */
-export function PartSearchCategoryCards({ cards, onOpen, variant = 'compact' }: Props) {
+export function PartSearchCategoryCards({ cards, onOpen, activeId, variant = 'compact' }: Props) {
   const { token } = theme.useToken();
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [gridWidth, setGridWidth] = useState(0);
+  useEffect(() => {
+    const element = gridRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => setGridWidth(entry.contentRect.width));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const font = `${hydraBaseMedium.fontWeight} ${hydraBaseMedium.fontSize}px ${hydraFontFamilyName}`;
   const fontLoaded = useFontLoaded(font);
   // Everything on the tile besides the name: photo, its border, text padding on both sides and the tile border.
@@ -232,9 +251,16 @@ export function PartSearchCategoryCards({ cards, onOpen, variant = 'compact' }: 
   };
   const gap = token.marginXS;
   if (variant === 'wide') {
-    // V2: one flexible row of tiles, 220–292 px each, 8 px apart. Names have the room of the full page width.
+    // V2 (Lucas, 9 Dec 2026): equal columns, so no tile is wider than the others, and every row is full: 6 in one row,
+    // else 3 + 3, else 2 + 2 + 2. A tile needs at least 220 px.
+    const minTile = token.sizeUnit * 55;
+    const fits = (columns: number) => columns * minTile + (columns - 1) * gap <= gridWidth;
+    const columns = gridWidth === 0 ? TILES_PER_ROW : ([6, 3, 2].find(fits) ?? 1);
     return (
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap }}>
+      <div
+        ref={gridRef}
+        style={{ display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap }}
+      >
         <style>{PART_SEARCH_MOTION_CSS}</style>
         {cards.map((card, index) => (
           <CategoryTile
@@ -242,8 +268,9 @@ export function PartSearchCategoryCards({ cards, onOpen, variant = 'compact' }: 
             card={card}
             index={index}
             wide
-            minWidth={token.sizeUnit * 55}
-            flex="1 1 0"
+            active={card.id === activeId}
+            minWidth={0}
+            flex="none"
             onOpen={() => onOpen(card.id)}
           />
         ))}
