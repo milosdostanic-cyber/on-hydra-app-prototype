@@ -126,10 +126,6 @@ export function PartSearchFilters({ value, options, onChange, onClear, countFor 
           </Typography.Text>
           {active > 0 ? <Typography.Link onClick={onClear}>Clear all</Typography.Link> : null}
         </Flex>
-        {/* Prototype only: the real filter list comes from the PIM attributes the engineer confirms. NBSP keeps "PIM." off its own line. */}
-        <Typography.Text style={{ ...hydraTextStyleToReactCss(hydraBaseNormal), color: token.colorTextTertiary, marginTop: -token.paddingXS }}>
-          Sample values. The final filters will come from{'\u00a0'}PIM.
-        </Typography.Text>
         {visible.length === 0 ? (
           // No parts in the list, so there is nothing to narrow down.
           <Typography.Text type="secondary">No filters for these results.</Typography.Text>

@@ -110,7 +110,9 @@ export function PartSearchPage() {
   const location = useLocation();
   // V1 is the current layout; V2 is the Figma "hero, tiles above results" layout. The top bar switch sets it.
   const [version] = usePartSearchVersion();
-  const isV2 = version === "v2";
+  // V3 is V2 with the full-width hero from Figma 11435:5484. Everything else follows V2.
+  const isV2 = version !== "v1";
+  const isV3 = version === "v3";
 
   useEffect(() => {
     if (projectId) setLastScopedProjectId(projectId);
@@ -684,7 +686,33 @@ export function PartSearchPage() {
     </div>
   );
 
-  // V2 (Figma 11435:5484): hero with the search, categories across the full width, then the filters and the results
+  // V3 (Figma 11435:5484, current): the hero runs the full width of the content area, right under the breadcrumb, with
+  // no rounded corners. The body under it keeps the V2 layout with 24 px padding.
+  if (isV3)
+    return (
+      <div style={{ width: "100%", boxSizing: "border-box", background: token.colorBgLayout }}>
+        <PartSearchHero
+          variant="fullWidth"
+          value={queryDraft}
+          onChange={setQueryDraft}
+          onSearch={runSearch}
+          onClear={() => query && update({ q: null })}
+        />
+        <div style={{ padding: token.paddingLG }}>
+          <Flex vertical gap={token.padding} style={shellContentRailStyle}>
+            {categoriesSection}
+            <Divider style={{ margin: 0 }} />
+            {/* "stretch", not "flex-start": the filters column must be as tall as the results, or the sticky filters have no room to move. */}
+            <Flex gap={token.padding} align="stretch">
+              {filtersPanel}
+              <div style={{ flex: 1, minWidth: 0 }}>{resultsCard}</div>
+            </Flex>
+          </Flex>
+        </div>
+      </div>
+    );
+
+  // V2 (Figma 11435:5484, earlier version): hero with the search, categories across the full width, then the filters and the results
   // card starting on the same line.
   if (isV2)
     return (
@@ -707,7 +735,8 @@ export function PartSearchPage() {
           <Flex vertical gap={token.padding}>
             {categoriesSection}
             <Divider style={{ margin: 0 }} />
-            <Flex gap={token.padding} align="flex-start">
+            {/* "stretch", not "flex-start": the filters column must be as tall as the results, or the sticky filters have no room to move. */}
+            <Flex gap={token.padding} align="stretch">
               {filtersPanel}
               <div style={{ flex: 1, minWidth: 0 }}>{resultsCard}</div>
             </Flex>
