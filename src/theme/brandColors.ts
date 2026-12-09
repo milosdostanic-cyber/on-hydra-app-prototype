@@ -6,11 +6,8 @@ import {
   hydraLargeMedium,
   hydraTextStyleToReactCss,
 } from './hydraTypography';
-import {
-  bluePrimarySemantics,
-  bluePrimarySemanticsDark,
-  bluePrimaryStep,
-} from './primaryPrimitiveBlue';
+import { bluePrimarySemantics, bluePrimaryStep } from './primaryPrimitiveBlue';
+import { hydraPrimarySemanticsDark } from './hydraDarkSemantics';
 
 /**
  * Ghost primary CSS vars — same slots as `colorPrimary` / hover / active text+fill semantics.
@@ -24,13 +21,13 @@ export const brandColors = {
   semantics: bluePrimarySemantics,
 } as const;
 
-/** Ghost primary when UI is in **dark** mode — use with `hydraAntdThemeDark`. */
+/** Ghost primary in **dark** mode — Figma Dark `Color/Primary/*` (solid steps same as Light). */
 export const brandColorsDark = {
-  primary: bluePrimaryStep(6, 'dark'),
-  primaryHover: bluePrimaryStep(5, 'dark'),
-  primaryDark: bluePrimaryStep(7, 'dark'),
-  primaryAccent: bluePrimaryStep(4, 'dark'),
-  semantics: bluePrimarySemanticsDark,
+  primary: hydraPrimarySemanticsDark.colorPrimary,
+  primaryHover: hydraPrimarySemanticsDark.colorPrimaryHover,
+  primaryDark: hydraPrimarySemanticsDark.colorPrimaryActive,
+  primaryAccent: hydraPrimarySemanticsDark.colorPrimaryBorderHover,
+  semantics: hydraPrimarySemanticsDark,
 } as const;
 
 export function applyHydraBrandCssVars(root: HTMLElement, mode: HydraColorMode): void {

@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 
+import { useHydraColorMode } from '../context/HydraThemeContext';
+import { hydraColorfulTagDark } from '../theme/hydraDarkSemantics';
 import { hydraBaseNormal, hydraTextStyleToReactCss } from '../theme/hydraTypography';
 import { Tag, theme } from './antd';
 
@@ -132,6 +134,25 @@ export function HydraColorfulTag({
   style,
 }: HydraColorfulTagProps) {
   const { token } = theme.useToken();
+  const { colorMode } = useHydraColorMode();
+  if (colorMode === 'dark') {
+    // Dark: DS tokens, not antd's own Dark preset steps (see `hydraColorfulTagDark`).
+    const c = hydraColorfulTagDark[preset];
+    return (
+      <Tag
+        bordered={bordered}
+        styles={{
+          root: hydraTagRootStyle(
+            token,
+            { background: c.bg, borderColor: bordered ? c.border : 'transparent', textColor: c.text },
+            style,
+          ),
+        }}
+      >
+        {children}
+      </Tag>
+    );
+  }
   const rootStyle = hydraTagRootStyle(
     token,
     bordered ? undefined : { borderColor: 'transparent' },

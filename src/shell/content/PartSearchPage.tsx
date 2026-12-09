@@ -22,6 +22,7 @@ import {
   PartSearchCategoryCards,
   type PartSearchCategoryCard,
 } from "../../catalog/partSearch/PartSearchCategoryCards";
+import { PartSearchCategoryPanel } from "../../catalog/partSearch/PartSearchCategoryPanel";
 import {
   PART_SEARCH_FILTER_LABELS,
   PartSearchFilters,
@@ -110,9 +111,7 @@ export function PartSearchPage() {
   const location = useLocation();
   // V1 is the current layout; V2 is the Figma "hero, tiles above results" layout. The top bar switch sets it.
   const [version] = usePartSearchVersion();
-  // V3 is V2 with the full-width hero from Figma 11435:5484. Everything else follows V2.
-  const isV2 = version !== "v1";
-  const isV3 = version === "v3";
+  const isV2 = version === "v2";
 
   useEffect(() => {
     if (projectId) setLastScopedProjectId(projectId);
@@ -151,6 +150,8 @@ export function PartSearchPage() {
   const pathKey = path.join("/");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [categoriesExpanded, setCategoriesExpanded] = useState(false);
+  // V2: the category panel can be closed while its category still filters the results. Opening a tile shows it again.
+  const [categoryPanelClosed, setCategoryPanelClosed] = useState(false);
   useEffect(() => {
     setCategoryFilter("");
     setCategoriesExpanded(false);
@@ -498,6 +499,7 @@ export function PartSearchPage() {
                     onChange={(value) => update({ view: value === "cards" ? null : value }, { keepPage: true })}
                   />
   );
+  // V1 categories: open a tile to move one level down; Back goes up.
   const categoriesSection = (
     <Flex vertical gap={token.paddingXS} role="region" aria-label="Categories">
               {/* Top level: "Browse by Categories". Inside a category: a Back button above (one level up; from the first level
@@ -521,7 +523,6 @@ export function PartSearchPage() {
                     margin: 0,
                     textWrap: "balance",
                     flex: 1,
-                    color: isV2 ? token.colorLinkActive : undefined,
                   }}
                 >
                   {scopeLabel || "Browse by Categories"}
@@ -541,7 +542,6 @@ export function PartSearchPage() {
               </Flex>
               {shownCategoryCards.length > 0 ? (
                 <PartSearchCategoryCards
-                  variant={isV2 ? "wide" : "compact"}
                   cards={shownCategoryCards}
                   onOpen={(id) => goToPath([...validPath, id])}
                 />
@@ -686,13 +686,63 @@ export function PartSearchPage() {
     </div>
   );
 
-  // V3 (Figma 11435:5484, current): the hero runs the full width of the content area, right under the breadcrumb, with
-  // no rounded corners. The body under it keeps the V2 layout with 24 px padding.
-  if (isV3)
+  // V2 categories (Lucas, 9 Dec 2026): the six top categories always stay in one grid. A tile opens its panel in place,
+  // under the grid, with every level below it, and filters the results to that category. Opening the open tile again
+  // closes or reopens its panel.
+  const openTopNode = nodes[0];
+  const v2CategoriesSection = (
+    <Flex vertical gap={token.paddingXS} role="region" aria-label="Categories">
+      <Flex align="center" justify="space-between" gap={token.marginSM} wrap="wrap" style={{ minHeight: token.controlHeight }}>
+        <Typography.Title
+          level={2}
+          style={{ ...hydraTextStyleToReactCss(hydraTitleHeading5), margin: 0, color: token.colorLinkHover }}
+        >
+          Browse by Categories
+        </Typography.Title>
+        {/* Default (outlined) button: more visible than a link, but not primary, so Search stays the main action. */}
+        <Button
+          icon={<DownloadOutlined />}
+          onClick={() => message.info("Stub: the full ASC database (Fabrication ITM) would download.")}
+        >
+          Download Fabrication ITM content
+        </Button>
+      </Flex>
+      <PartSearchCategoryCards
+        variant="wide"
+        cards={PART_SEARCH_TREE.map((node) => ({
+          id: node.id,
+          label: node.label,
+          image: partSearchNodeImage([], node),
+          count: countIn([node.id]),
+        }))}
+        activeId={openTopNode && !categoryPanelClosed ? openTopNode.id : undefined}
+        onOpen={(id) => {
+          if (openTopNode?.id === id) setCategoryPanelClosed((closed) => !closed);
+          else {
+            setCategoryPanelClosed(false);
+            goToPath([id]);
+          }
+        }}
+      />
+      {openTopNode && !categoryPanelClosed ? (
+        <PartSearchCategoryPanel
+          node={openTopNode}
+          path={validPath}
+          onSelect={goToPath}
+          onClose={() => setCategoryPanelClosed(true)}
+          countIn={countIn}
+          extra={revitDownload}
+        />
+      ) : null}
+    </Flex>
+  );
+
+  // V2 (Figma 11435:5484): the hero runs the full width of the content area, right under the breadcrumb. Under it, with
+  // 24 px padding: categories across the full width, then the filters and the results starting on the same line.
+  if (isV2)
     return (
       <div style={{ width: "100%", boxSizing: "border-box", background: token.colorBgLayout }}>
         <PartSearchHero
-          variant="fullWidth"
           value={queryDraft}
           onChange={setQueryDraft}
           onSearch={runSearch}
@@ -700,7 +750,7 @@ export function PartSearchPage() {
         />
         <div style={{ padding: token.paddingLG }}>
           <Flex vertical gap={token.padding} style={shellContentRailStyle}>
-            {categoriesSection}
+            {v2CategoriesSection}
             <Divider style={{ margin: 0 }} />
             {/* "stretch", not "flex-start": the filters column must be as tall as the results, or the sticky filters have no room to move. */}
             <Flex gap={token.padding} align="stretch">
@@ -709,39 +759,6 @@ export function PartSearchPage() {
             </Flex>
           </Flex>
         </div>
-      </div>
-    );
-
-  // V2 (Figma 11435:5484, earlier version): hero with the search, categories across the full width, then the filters and the results
-  // card starting on the same line.
-  if (isV2)
-    return (
-      <div
-        style={{
-          width: "100%",
-          boxSizing: "border-box",
-          padding: token.paddingMD,
-          paddingBlockEnd: token.paddingLG,
-          background: token.colorBgLayout,
-        }}
-      >
-        <Flex vertical gap={token.paddingLG} style={shellContentRailStyle}>
-          <PartSearchHero
-            value={queryDraft}
-            onChange={setQueryDraft}
-            onSearch={runSearch}
-            onClear={() => query && update({ q: null })}
-          />
-          <Flex vertical gap={token.padding}>
-            {categoriesSection}
-            <Divider style={{ margin: 0 }} />
-            {/* "stretch", not "flex-start": the filters column must be as tall as the results, or the sticky filters have no room to move. */}
-            <Flex gap={token.padding} align="stretch">
-              {filtersPanel}
-              <div style={{ flex: 1, minWidth: 0 }}>{resultsCard}</div>
-            </Flex>
-          </Flex>
-        </Flex>
       </div>
     );
 

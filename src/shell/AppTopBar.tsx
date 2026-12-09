@@ -23,6 +23,7 @@ import { Avatar, Button, Dropdown, Flex, List, Modal, Segmented, Switch, Typogra
 import type { MenuProps } from '../ui/antd';
 import { useActiveProject } from '../context/ActiveProjectContext';
 import { useActionTrail } from '../context/ActionTrailContext';
+import { useHydraColorMode } from '../context/HydraThemeContext';
 import { usePartSearchVersion, type PartSearchVersion } from '../catalog/partSearch/usePartSearchVersion';
 import { isSpecModulePath } from '../spec/specNavigation';
 import { type ProjectRow } from './projectSeed';
@@ -200,6 +201,7 @@ export function AppTopBar() {
   const location = useLocation();
   const { project } = useActiveProject();
   const { enabled: actionTrailEnabled, setEnabled: setActionTrailEnabled, resetActionTrail } = useActionTrail();
+  const { colorMode, setColorMode } = useHydraColorMode();
   const [switchOpen, setSwitchOpen] = useState(false);
   const [partSearchVersion, setPartSearchVersion] = usePartSearchVersion();
   // Prototype switch between the two Part Search layouts, shown on the Part Search page only.
@@ -219,6 +221,21 @@ export function AppTopBar() {
             onChange={setActionTrailEnabled}
             onClick={(_, e) => e.stopPropagation()}
             aria-label="Toggle action guidance"
+          />
+        </Flex>
+      ),
+    },
+    {
+      key: 'color-mode',
+      label: (
+        <Flex align="center" justify="space-between" gap={token.marginSM} style={{ minWidth: 200 }}>
+          <Typography.Text>Dark mode</Typography.Text>
+          <Switch
+            size="small"
+            checked={colorMode === 'dark'}
+            onChange={(checked) => setColorMode(checked ? 'dark' : 'light')}
+            onClick={(_, e) => e.stopPropagation()}
+            aria-label="Toggle dark mode"
           />
         </Flex>
       ),
@@ -294,7 +311,6 @@ export function AppTopBar() {
               options={[
                 { value: 'v1', label: 'V1' },
                 { value: 'v2', label: 'V2' },
-                { value: 'v3', label: 'V3' },
               ]}
               onChange={setPartSearchVersion}
               style={{ flexShrink: 0 }}

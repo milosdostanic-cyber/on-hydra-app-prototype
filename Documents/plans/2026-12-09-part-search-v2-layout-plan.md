@@ -30,6 +30,18 @@ The Figma frame 11435:5484 changed after V2 was built. Miloš asked for it as a 
 
 Checked in the browser at 1750 x 1169: the hero, title, input, Search and Download positions match the Figma numbers (Download is 291 px wide, Figma 292). V2 still has the 16 px radius and the highlight line. `npx tsc -b` passes. Out of scope: the app top bar and breadcrumb are 8 px taller than in the frame, so the hero starts at 138 px, not 130.
 
+## V2 rebuilt from Lucas's review (9 Dec 2026)
+
+Source: Granola "Milos / Lucas", 9 Dec 2026. Lucas keeps V1 as the UX baseline and asked for a revised V2. Miloš: drop the old V2, V3 becomes V2, hero blue stays as it is.
+
+- **Switch:** V1 / V2 only. Old `?ui=v3` links open V2.
+- **Hero:** the V3 hero (full width, navy, two bands). "Download Fabrication ITM content" is a default (outlined, white) button on the "Browse by Categories" row, right aligned. It is more visible than a link but not primary, so Search stays the main action (Miloš, 9 Dec: it was cut off beside the search on a narrow screen). Lucas had asked for a link at search-bar height; the link is now on the categories row instead.
+- **Category tiles:** a grid of equal columns, so no tile is wider than the others. Rows are always full: 6 in one row, 3 + 3 at about 1170 px, 2 + 2 + 2 below that.
+- **Categories open in place, in two columns:** a tile opens a panel under the grid and pushes the filters and results down. Left: the subcategories (level 2) with counts, first row "All <category>" is bold with a line under it, so it reads as the main category and not as one of the rows below. Right: only the items (level 3) of the subcategory being viewed, in columns, under its name and an "All <subcategory>" chip. First version listed every level at once and read as crowded (Miloš, 9 Dec), so only one list shows at a time. Picking a row, the chip or an item filters the results. Left row background = what filters the results; bold blue text = the list shown on the right. The 4th level (only Pipe Joining) shows under its item once picked. The panel header on the right has "Download Revit content" and a close button. Closing keeps the filter; the tile opens the panel again.
+- **Removed:** the old V2 rounded hero, its highlight line, and the V2 drill-down with Back.
+
+Checked in the browser at 1750 and 1170 px: tiles 6 / 3 + 3, panel groups stay in one column, picking "Grooved" filters to 38 parts, close and reopen work, V1 unchanged. `npx tsc -b` passes.
+
 ## Not touched
 
 Part Cross-Reference, BOM, data and filters logic.
