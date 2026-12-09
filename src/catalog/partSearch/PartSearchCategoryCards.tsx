@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { hydraBaseMedium, hydraFontFamilyName, hydraTextStyleToReactCss } from '../../theme/hydraTypography';
 import { theme } from '../../ui/antd';
+import { useProductPhotoWellBg } from '../productPhotoWell';
 
 export type PartSearchCategoryCard = {
   id: string;
@@ -113,6 +114,7 @@ function CategoryTile({
   const { token } = theme.useToken();
   const [hover, setHover] = useState(false);
   const [pressed, setPressed] = useState(false);
+  const photoWellBg = useProductPhotoWellBg();
   const empty = card.count === 0;
   // V1: 60 px photo cell. V2 (Figma): 80 px photo cell with a 56 px image, 12 px before the name, name in the link colour.
   const size = token.sizeUnit * (wide ? 20 : 15);
@@ -170,7 +172,7 @@ function CategoryTile({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: token.colorFillQuaternary,
+          background: photoWellBg,
           borderInlineEnd: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}`,
         }}
       >
@@ -193,7 +195,9 @@ function CategoryTile({
           display: 'flex',
           alignItems: 'center',
           paddingInline: wide ? `0 ${token.paddingXS}px` : `${token.paddingXS}px ${token.paddingXXS}px`,
-          color: wide ? token.colorLinkActive : token.colorText,
+          // V2 name = link colour, same token as the "Browse by Categories" title. `colorLinkHover` is navy in Light
+          // (primary-7, close to the Figma navy) and light blue in Dark (primary-3, readable on navy).
+          color: wide ? token.colorLinkHover : token.colorText,
           // `balance` splits a 2 or 3-line name into even lines, so no word sits alone on the last line.
           textWrap: 'balance',
         }}

@@ -37,6 +37,7 @@ import { ActionsPanel } from './components/ActionsPanel';
 import type { VariantFigureContext } from './components/variantSelectionShared';
 import { partDetailContentFor } from './partDetailDemoData';
 import { unifiedPartByKey } from './unifiedSearchData';
+import { useProductPhotoWellBg } from '../catalog/productPhotoWell';
 
 function InnerPanel({ children }: { children: ReactNode }) {
   const { token } = theme.useToken();
@@ -123,6 +124,7 @@ export function UnifiedPartDetailPage() {
   const figureNumber = part?.sku ?? partId ?? '—';
   const productImageFrameSize = token.sizeUnit * 60;
   const productImageSize = token.sizeUnit * 47;
+  const photoFrameBg = useProductPhotoWellBg(token.colorBgContainer);
 
   const surfaceCardStyle: CSSProperties = {
     background: token.colorBgContainer,
@@ -194,6 +196,7 @@ export function UnifiedPartDetailPage() {
                     styles={{ body: { padding: token.paddingMD } }}
                     style={{
                       ...surfaceCardStyle,
+                      background: photoFrameBg,
                       flex: `0 0 ${productImageFrameSize}px`,
                       width: productImageFrameSize,
                       margin: 0,

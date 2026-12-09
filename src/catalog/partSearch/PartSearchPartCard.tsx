@@ -8,6 +8,7 @@ import {
   hydraTextStyleToReactCss,
 } from '../../theme/hydraTypography';
 import { HydraColorfulTag } from '../../ui/HydraTag';
+import { useProductPhotoWellBg } from '../productPhotoWell';
 import { Card, Flex, Typography, theme } from '../../ui/antd';
 import { formatPartSearchSizeRange, partSearchDisplayName, type PartSearchPart } from './partSearchCatalog.demo';
 
@@ -82,6 +83,7 @@ export function PartSearchPartCard({
   const { token } = theme.useToken();
   const [highlighted, setHighlighted] = useState(false);
   const imageHeight = token.controlHeight * 4;
+  const photoWellBg = useProductPhotoWellBg();
   const name = partSearchDisplayName(item);
   return (
     <Card
@@ -120,7 +122,7 @@ export function PartSearchPartCard({
           height: imageHeight,
           flex: 'none',
           overflow: 'hidden',
-          background: token.colorFillQuaternary,
+          background: photoWellBg,
           borderBottom: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}`,
         }}
       >

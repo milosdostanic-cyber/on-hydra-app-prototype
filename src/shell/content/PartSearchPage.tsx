@@ -521,7 +521,8 @@ export function PartSearchPage() {
                     margin: 0,
                     textWrap: "balance",
                     flex: 1,
-                    color: isV2 ? token.colorLinkActive : undefined,
+                    // V2 title: same token as the category names (navy in Light, light blue in Dark).
+                    color: isV2 ? token.colorLinkHover : undefined,
                   }}
                 >
                   {scopeLabel || "Browse by Categories"}

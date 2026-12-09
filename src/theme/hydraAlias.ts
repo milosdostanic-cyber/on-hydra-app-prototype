@@ -1,6 +1,7 @@
 import { theme } from 'antd';
 
-import { bluePrimarySemantics, bluePrimarySemanticsDark, blueInfoSemantics, blueInfoSemanticsDark } from './primaryPrimitiveBlue';
+import { bluePrimarySemantics, blueInfoSemantics } from './primaryPrimitiveBlue';
+import { hydraDarkToken } from './hydraDarkSemantics';
 import { hydraAntdTypographyToken } from './hydraAntdTypography';
 import {
   hydraBoxShadow,
@@ -8,7 +9,6 @@ import {
   hydraBoxShadowTertiary,
   hydraColorBgMaskLight,
   hydraErrorSemanticsLight,
-  hydraNeutralGray3Dark,
   hydraNeutralGray3Light,
   hydraSuccessSemanticsLight,
   hydraWarningSemanticsLight,
@@ -41,19 +41,16 @@ export const hydraLightAlias = theme.getDesignToken({
   },
 });
 
-/** Alias tokens under antd **dark** algorithm + Hydra dark primary semantics — shell `Layout` surfaces. */
+/**
+ * Alias tokens for Figma **Customize Theme → Dark**: navy surfaces, white-alpha text/fills/borders
+ * (`hydraDarkSemantics.ts`). antd's dark algorithm only fills tokens Figma does not define.
+ */
 export const hydraDarkAlias = theme.getDesignToken({
   algorithm: theme.darkAlgorithm,
   token: {
     ...hydraAntdTypographyToken,
-    ...bluePrimarySemanticsDark,
-    ...blueInfoSemanticsDark,
+    ...hydraDarkToken,
     lineWidthFocus: hydraLineWidthFocus,
-    /** Repo-only dark layout surface until the Dark pass. */
-    colorBgLayout: hydraNeutralGray3Dark,
-    boxShadow: hydraBoxShadow,
-    boxShadowSecondary: hydraBoxShadowSecondary,
-    boxShadowTertiary: hydraBoxShadowTertiary,
   },
 });
 

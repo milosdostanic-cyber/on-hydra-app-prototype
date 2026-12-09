@@ -3,11 +3,15 @@ import { theme, type ThemeConfig } from 'antd';
 import {
   buttonPrimaryControlOutline,
   buttonPrimaryPalette,
-  buttonPrimaryPaletteDark,
   buttonPrimaryShadow,
-  buttonPrimaryShadowDark,
 } from './buttonPrimaryPalette';
-import { buttonDangerShadow, buttonDangerShadowDark } from './buttonDangerPalette';
+import { buttonDangerShadow } from './buttonDangerPalette';
+import {
+  hydraActionPaletteDark,
+  hydraActionShadowDark,
+  hydraDangerShadowDark,
+  hydraDarkToken,
+} from './hydraDarkSemantics';
 import {
   hydraMenuItemBorderRadius,
   hydraMenuItemMarginBlock,
@@ -21,7 +25,6 @@ import {
   hydraColorIconLight,
   hydraErrorSemanticsLight,
   hydraMenuDarkChrome,
-  hydraNeutralGray3Dark,
   hydraNeutralGray3Light,
   hydraSuccessSemanticsLight,
   hydraWarningSemanticsLight,
@@ -33,7 +36,7 @@ import {
 } from './hydraAntdTypography';
 import type { HydraColorMode } from './hydraColorMode';
 import { hydraDarkAlias, hydraLightAlias, hydraLineWidthFocus, shellLayout } from './hydraAlias';
-import { bluePrimarySemantics, bluePrimarySemanticsDark, blueInfoSemantics, blueInfoSemanticsDark } from './primaryPrimitiveBlue';
+import { bluePrimarySemantics, blueInfoSemantics } from './primaryPrimitiveBlue';
 import { sidebarSemanticsFor } from './sidebarSemantics';
 
 /** Sidebar + `Layout` sider — Figma `Color/Sidebar/*` + alias surfaces for light / dark app mode. */
@@ -84,12 +87,21 @@ function buildHydraShellComponents(mode: HydraColorMode): NonNullable<ThemeConfi
       defaultBg: alias.colorFillQuaternary,
       defaultColor: alias.colorText,
     },
+    /**
+     * Figma DS `Tabs`: selected title → `Color/Primary/colorPrimaryText` (antd defaults to `colorPrimary`).
+     * Same value in Light (`primary-6`); in Dark it is `primary-4`, readable on navy.
+     */
+    Tabs: {
+      itemSelectedColor: alias.colorPrimaryText,
+      ...(mode === 'dark'
+        ? { itemHoverColor: alias.colorPrimaryTextHover, itemActiveColor: alias.colorPrimaryTextActive }
+        : {}),
+    },
   };
 }
 
 /**
- * Figma **Customize Theme** `Light` values that antd's dark algorithm must not inherit.
- * `createHydraAntdThemeDark` strips these keys until the Dark pass (audit D-01).
+ * Figma **Customize Theme** `Light`-only values. Dark gets its own set from `hydraDarkToken`.
  */
 const hydraLightOnlyToken = {
   /** `Color/Neutral/Text/colorIcon` / `colorIconHover` → `Opacity/opacity-100`. */
@@ -175,39 +187,46 @@ export function createHydraAntdTheme(typographyMode: HydraTypographyMode = 'defa
   };
 }
 
+/**
+ * Figma **Customize Theme → Dark**. Every colour token Figma defines comes from `hydraDarkToken`
+ * (navy surfaces, white-alpha neutrals, same primitive ramps as Light). antd's dark algorithm
+ * only derives what Figma leaves out (preset tag palettes, solid fills).
+ */
 export function createHydraAntdThemeDark(typographyMode: HydraTypographyMode = 'default'): ThemeConfig {
   const baseTheme = createHydraAntdTheme(typographyMode);
-  const baseToken = Object.fromEntries(
-    Object.entries(baseTheme.token ?? {}).filter(([key]) => !(key in hydraLightOnlyToken)),
-  );
   return {
     ...baseTheme,
-    algorithm: theme.darkAlgorithm,
+    /**
+     * antd's dark algorithm re-derives the seed colours (`colorPrimary`, `colorLink`, `colorInfo`, `colorSuccess`,
+     * `colorWarning`, `colorError`) and ignores the values given in `token`. The second step puts the Figma Dark
+     * values back, so the solid steps are exactly the DS ones (same as Light).
+     */
+    algorithm: [
+      theme.darkAlgorithm,
+      (_seed: unknown, mapToken?: object) => ({ ...mapToken, ...hydraDarkToken }) as never,
+    ],
     token: {
-      ...baseToken,
-      ...bluePrimarySemanticsDark,
-      ...blueInfoSemanticsDark,
-      colorBgLayout: hydraNeutralGray3Dark,
-      colorActionBg: buttonPrimaryPaletteDark.bg,
-      colorActionBorder: buttonPrimaryPaletteDark.border,
+      ...getHydraAntdTypographyToken(typographyMode),
+      lineWidthFocus: hydraLineWidthFocus,
+      ...hydraDarkToken,
     },
     components: {
       ...baseTheme.components,
       ...buildHydraShellComponents('dark'),
       Button: {
         ...baseTheme.components?.Button,
-        colorPrimary: buttonPrimaryPaletteDark.rest,
-        colorPrimaryHover: buttonPrimaryPaletteDark.hover,
-        colorPrimaryActive: buttonPrimaryPaletteDark.active,
-        colorPrimaryBg: buttonPrimaryPaletteDark.bg,
-        colorPrimaryBgHover: buttonPrimaryPaletteDark.bgHover,
-        colorPrimaryBorder: buttonPrimaryPaletteDark.border,
-        colorPrimaryBorderHover: buttonPrimaryPaletteDark.borderHover,
-        colorPrimaryText: buttonPrimaryPaletteDark.text,
-        colorPrimaryTextHover: buttonPrimaryPaletteDark.textHover,
-        colorPrimaryTextActive: buttonPrimaryPaletteDark.textActive,
-        primaryShadow: buttonPrimaryShadowDark,
-        dangerShadow: buttonDangerShadowDark,
+        colorPrimary: hydraActionPaletteDark.rest,
+        colorPrimaryHover: hydraActionPaletteDark.hover,
+        colorPrimaryActive: hydraActionPaletteDark.active,
+        colorPrimaryBg: hydraActionPaletteDark.bg,
+        colorPrimaryBgHover: hydraActionPaletteDark.bgHover,
+        colorPrimaryBorder: hydraActionPaletteDark.border,
+        colorPrimaryBorderHover: hydraActionPaletteDark.borderHover,
+        colorPrimaryText: hydraActionPaletteDark.text,
+        colorPrimaryTextHover: hydraActionPaletteDark.textHover,
+        colorPrimaryTextActive: hydraActionPaletteDark.textActive,
+        primaryShadow: hydraActionShadowDark,
+        dangerShadow: hydraDangerShadowDark,
       },
     },
   };
