@@ -13,9 +13,7 @@ import {
 
 import { AppliedFilterTag } from "../../bom/components/AppliedFilterTag";
 import { unifiedSearchPartPath } from "../../catalog/catalogPartNavigation";
-import { BomPageHeader } from "../../bom/layout/BomPageHeader";
 import { PartSearchHero } from "../../catalog/partSearch/PartSearchHero";
-import { usePartSearchVersion } from "../../catalog/partSearch/usePartSearchVersion";
 import {
   PART_SEARCH_MOTION_CSS,
   PartSearchCategoryCards,
@@ -59,7 +57,6 @@ import {
   hydraTitleHeading5,
 } from "../../theme/hydraTypography";
 import {
-  AppSearchInput,
   Button,
   Card,
   Divider,
@@ -99,8 +96,8 @@ function readFilters(params: URLSearchParams): Filters {
 }
 
 /**
- * Part Search landing (PRD "Part Search E-Commerce Style Filtering", V1): category cards on top (parent → child →
- * category), the Part Cross-Reference filter panel on the left and a paged list of parts on the right.
+ * Part Search landing (PRD "Part Search E-Commerce Style Filtering"): hero search, category cards, then the filter panel on the
+ * left and a paged list of parts on the right (Figma 11435:5484).
  */
 export function PartSearchPage() {
   const { token } = theme.useToken();
@@ -108,9 +105,6 @@ export function PartSearchPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
-  // V1 is the current layout; V2 is the Figma "hero, tiles above results" layout. The top bar switch sets it.
-  const [version] = usePartSearchVersion();
-  const isV2 = version === "v2";
 
   useEffect(() => {
     if (projectId) setLastScopedProjectId(projectId);
@@ -144,7 +138,7 @@ export function PartSearchPage() {
     : DEFAULT_PAGE_SIZE;
   const [queryDraft, setQueryDraft] = useState(query);
   useEffect(() => setQueryDraft(query), [query]);
-  // The top category whose dropdown panel is open (V1 and V2). Opening one does not filter; picking in it does.
+  // The top category whose dropdown panel is open. Opening one does not filter; picking in it does.
   const [openFamilyId, setOpenFamilyId] = useState<string | null>(null);
   const closeFamily = useCallback(() => setOpenFamilyId(null), []);
 
@@ -291,15 +285,6 @@ export function PartSearchPage() {
     () => PART_SEARCH_PARTS.filter((p) => isPartInPath(p, validPath)).length,
     [validPath],
   );
-  const download = (
-    <Button
-      size="large"
-      icon={<DownloadOutlined />}
-      onClick={() => message.info("Stub: the full ASC database (Fabrication ITM) would download.")}
-    >
-      Download Fabrication ITM content
-    </Button>
-  );
   const revitDownload =
     validPath.length > 0 ? (
       // Link, as on hydra-dev: a lighter action next to the level name, so it does not compete with Back.
@@ -364,7 +349,7 @@ export function PartSearchPage() {
         <PartSearchPartCard
           key={item.id}
           item={item}
-          details={isV2 ? "tags" : "description"}
+          details="tags"
           onOpen={() => openPart(item)}
         />
       ))}
@@ -479,7 +464,7 @@ export function PartSearchPage() {
                     onChange={(value) => update({ view: value === "cards" ? null : value }, { keepPage: true })}
                   />
   );
-  // The dropdown panel of the open top category, the same on V1 and V2 (Ivan, 9 Dec 2026): it lies over the content, so
+  // The dropdown panel of the open top category (Ivan, 9 Dec 2026): it lies over the content, so
   // nothing moves. Opening a tile does not filter. Picking "All ..." or an item filters and closes it; the tile of the
   // filtering category keeps a blue line, and opening it again shows the picked subcategory and item.
   const openFamily = PART_SEARCH_TREE.find((node) => node.id === openFamilyId);
@@ -511,17 +496,6 @@ export function PartSearchPage() {
       }
     />
   );
-  // V1 categories: the six top tiles under the page title.
-  const categoriesSection = (
-    <Flex vertical gap={token.paddingXS} role="region" aria-label="Categories">
-      <Flex align="center" gap={token.marginSM} style={{ minHeight: token.controlHeight }}>
-        <Typography.Title level={2} style={{ ...hydraTextStyleToReactCss(hydraTitleHeading5), margin: 0, flex: 1 }}>
-          Browse by Categories
-        </Typography.Title>
-      </Flex>
-      {categoryTiles("compact")}
-    </Flex>
-  );
   // UX-007: card padding 0; toolbar, results and footer carry the spacing.
   const resultsCard = (
     <Card
@@ -538,42 +512,13 @@ export function PartSearchPage() {
                   borderBottom: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}`,
                 }}
               >
-                {isV2 ? (
-                  <Flex justify="space-between" align="center" wrap="wrap" gap={token.paddingSM}>
-                    {listTitle}
-                    <Flex align="center" gap={token.paddingMD}>
-                      {sortControl}
-                      {viewSwitch}
-                    </Flex>
+                <Flex justify="space-between" align="center" wrap="wrap" gap={token.paddingSM}>
+                  {listTitle}
+                  <Flex align="center" gap={token.paddingMD}>
+                    {sortControl}
+                    {viewSwitch}
                   </Flex>
-                ) : (
-                  <>
-                    {listTitle}
-                    {/* UX-001: 20 px between independent controls. UX-005: search input + primary Search button, 8 px apart. */}
-                    <Flex align="center" gap={token.paddingMD}>
-                  <Flex role="search" align="center" gap={token.paddingXS} style={{ flex: 1, minWidth: 0 }}>
-                    <AppSearchInput
-                      allowClear
-                      size="middle"
-                      aria-label="Search parts"
-                      placeholder="Search by figure number, name or description"
-                      value={queryDraft}
-                      onChange={(event) => {
-                        setQueryDraft(event.target.value);
-                        if (!event.target.value && query) update({ q: null });
-                      }}
-                      onPressEnter={runSearch}
-                      style={{ flex: 1 }}
-                    />
-                    <Button type="primary" size="middle" onClick={runSearch}>
-                      Search
-                    </Button>
-                  </Flex>
-                      {sortControl}
-                      {viewSwitch}
-                    </Flex>
-                  </>
-                )}
+                </Flex>
                 {hasTags ? (
                   <Flex gap={token.marginXS} wrap="wrap" align="center">
                     {scopeLabel ? (
@@ -647,7 +592,7 @@ export function PartSearchPage() {
     </div>
   );
 
-  // V2 categories (Lucas and Ivan, 9 Dec 2026): the same tiles and dropdown, with the Fabrication ITM download beside the title.
+  // Categories (Lucas and Ivan, 9 Dec 2026): the same tiles and dropdown, with the Fabrication ITM download beside the title.
   const v2CategoriesSection = (
     <Flex vertical gap={token.paddingXS} role="region" aria-label="Categories">
       <Flex align="center" justify="space-between" gap={token.marginSM} wrap="wrap" style={{ minHeight: token.controlHeight }}>
@@ -669,10 +614,9 @@ export function PartSearchPage() {
     </Flex>
   );
 
-  // V2 (Figma 11435:5484): the hero runs the full width of the content area, right under the breadcrumb. Under it, with
+  // Figma 11435:5484: the hero runs the full width of the content area, right under the breadcrumb. Under it, with
   // 24 px padding: categories across the full width, then the filters and the results starting on the same line.
-  if (isV2)
-    return (
+  return (
       <div style={{ width: "100%", boxSizing: "border-box", background: token.colorBgLayout }}>
         <PartSearchHero
           value={queryDraft}
@@ -693,47 +637,4 @@ export function PartSearchPage() {
         </div>
       </div>
     );
-
-  return (
-    <div
-      style={{
-        width: "100%",
-        boxSizing: "border-box",
-        padding: token.paddingLG,
-        background: token.colorBgLayout,
-      }}
-    >
-      {/* Figma Part Search - RSFC, "1.1 All matches, cards" (11415:27905). */}
-      <Flex vertical gap={token.paddingLG} style={shellContentRailStyle}>
-        {/* Download is not in the Figma frame: it keeps the ConnectED ITM download (Revit is next to the level name). */}
-        <BomPageHeader
-          title="Part Search"
-          description="Find parts by category, figure number or keyword."
-          actions={download}
-        />
-
-        <Flex gap={token.padding} align="stretch">
-          {/* The filters stay in view while the results scroll. */}
-          <div style={{ flex: "none" }}>
-            <div style={{ position: "sticky", insetBlockStart: token.padding }}>
-              <PartSearchFilters
-                value={filters}
-                options={filterOptions}
-                onChange={changeFilters}
-                onClear={clearFilters}
-                countFor={countFor}
-              />
-            </div>
-          </div>
-
-          <Flex vertical gap={token.paddingLG} style={{ flex: 1, minWidth: 0 }}>
-            {categoriesSection}{/* A line between browsing categories and the parts list, so the two read as separate sections. */}
-            <Divider style={{ margin: 0 }} />
-
-            {resultsCard}
-          </Flex>
-        </Flex>
-      </Flex>
-    </div>
-  );
 }
