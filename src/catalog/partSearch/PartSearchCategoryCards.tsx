@@ -275,9 +275,8 @@ function CategoryTile({
           paddingInline: wide
             ? `0 ${token.paddingXS}px`
             : `${token.paddingXS}px ${token.paddingXXS}px`,
-          // V2 name = link colour, same token as the "Browse by Categories" title. `colorLinkHover` is navy in Light
-          // (primary-7, close to the Figma navy) and light blue in Dark (primary-3, readable on navy).
-          color: wide ? token.colorLinkHover : token.colorText,
+          // Same token as in Figma (Base/Medium, `colorText`), and as the "Browse by Categories" title.
+          color: token.colorText,
           // `balance` splits a 2 or 3-line name into even lines, so no word sits alone on the last line.
           textWrap: "balance",
         }}

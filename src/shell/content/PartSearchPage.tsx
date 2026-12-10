@@ -598,7 +598,7 @@ export function PartSearchPage() {
       <Flex align="center" justify="space-between" gap={token.marginSM} wrap="wrap" style={{ minHeight: token.controlHeight }}>
         <Typography.Title
           level={2}
-          style={{ ...hydraTextStyleToReactCss(hydraTitleHeading5), margin: 0, color: token.colorLinkHover }}
+          style={{ ...hydraTextStyleToReactCss(hydraTitleHeading5), margin: 0 }}
         >
           Browse by Categories
         </Typography.Title>
