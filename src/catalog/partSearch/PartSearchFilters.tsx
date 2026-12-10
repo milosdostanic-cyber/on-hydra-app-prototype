@@ -133,7 +133,7 @@ export function PartSearchFilters({ value, options, onChange, onClear, countFor 
       }}
       styles={{ body: { padding: token.paddingMD } }}
     >
-      <Flex vertical gap={token.padding} aria-label="Filters" role="region">
+      <Flex vertical gap={token.paddingXS} aria-label="Filters" role="region">
         <Flex justify="space-between" align="center" style={{ minHeight: token.controlHeightSM }}>
           <Typography.Text style={hydraTextStyleToReactCss(hydraTitleHeading5)}>
             Filters{active > 0 ? ` (${active})` : ''}
@@ -145,7 +145,7 @@ export function PartSearchFilters({ value, options, onChange, onClear, countFor 
           <Typography.Text type="secondary">No filters for these results.</Typography.Text>
         ) : null}
         <Form layout="vertical" component="div">
-          <Flex vertical gap={token.padding}>
+          <Flex vertical gap={token.paddingXS}>
             {visible.map((key) => (
               <FilterSelect
                 key={key}

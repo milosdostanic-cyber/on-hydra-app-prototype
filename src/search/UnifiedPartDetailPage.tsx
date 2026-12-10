@@ -209,7 +209,7 @@ export function UnifiedPartDetailPage() {
                         style={{
                           width: productImageSize,
                           height: productImageSize,
-                          objectFit: 'cover',
+                          objectFit: 'contain',
                           borderRadius: token.borderRadiusSM,
                           display: 'block',
                         }}
