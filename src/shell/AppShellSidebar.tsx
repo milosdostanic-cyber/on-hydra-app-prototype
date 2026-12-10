@@ -171,11 +171,10 @@ export function AppShellSidebar() {
         <div
           style={{
             flexShrink: 0,
-            height: shellLayout.headerHeight,
+            height: shellLayout.siderHeaderHeight,
             boxSizing: 'border-box',
             display: 'flex',
             alignItems: 'center',
-            paddingBlock: token.paddingSM,
             paddingInline: collapsed ? token.paddingSM : token.paddingMD,
             justifyContent: collapsed ? 'center' : 'flex-start',
             background: sidebarSurface.colorSidebarHeader,
@@ -226,20 +225,25 @@ export function AppShellSidebar() {
         style={{
           position: 'absolute',
           top: hydraSidebarCollapseTriggerTopPx,
-          /** Figma overlaps the sider's 1px right border so the tab sits flush with the content edge. */
+          /**
+           * Figma `BT Collapse/Expand` ends at the sidebar's outer edge (x 206 + 24 = 230). `right` counts from
+           * inside the 1px border, so it goes over the border by `lineWidth`.
+           */
           right: -token.lineWidth,
           zIndex: 2,
+          /** Figma `BT Collapse/Expand` is a 24px square; antd icon-only buttons default to 32px wide. */
+          width: token.controlHeightSM,
           height: token.controlHeightSM,
           minWidth: token.controlHeightSM,
-          paddingInline: token.marginXXS,
-          paddingBlock: token.paddingXXS,
+          padding: 0,
           background: sidebarSurface.colorSidebar,
           color: token.colorTextLightSolid,
           borderStartStartRadius: token.borderRadiusSM,
           borderEndStartRadius: token.borderRadiusSM,
           borderStartEndRadius: 0,
           borderEndEndRadius: 0,
-          boxShadow: token.boxShadowTertiary,
+          /** Figma effect `boxShadow` (3 layers) = Hydra `boxShadow` token. */
+          boxShadow: token.boxShadow,
         }}
       />
     </Sider>

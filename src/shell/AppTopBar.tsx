@@ -21,6 +21,7 @@ import {
 } from '../theme/hydraTypography';
 import { Avatar, Button, Dropdown, Flex, List, Modal, Switch, Typography, theme } from '../ui/antd';
 import type { MenuProps } from '../ui/antd';
+import { shellLayout } from '../theme/hydraAlias';
 import { useActiveProject } from '../context/ActiveProjectContext';
 import { useActionTrail } from '../context/ActionTrailContext';
 import { useHydraColorMode } from '../context/HydraThemeContext';
@@ -258,7 +259,10 @@ export function AppTopBar() {
           width: '100%',
           boxSizing: 'border-box',
           paddingInline: token.paddingLG,
-          paddingBlock: token.padding,
+          // Figma `Top Bar` (Part Search - RSFC): 12 + 32 title + 4 + 24 tagline + 12 = 84, level with the
+          // sidebar's 84px logo band.
+          paddingBlock: token.paddingSM,
+          minHeight: shellLayout.siderHeaderHeight,
           background: token.colorPrimary,
           position: 'relative',
           zIndex: 1,

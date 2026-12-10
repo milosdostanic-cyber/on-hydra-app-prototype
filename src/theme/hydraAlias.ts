@@ -13,7 +13,11 @@ import {
   hydraSuccessSemanticsLight,
   hydraWarningSemanticsLight,
 } from './hydraSemanticColors';
-import { hydraSidebarBrandBandHeightPx } from './hydraMenuMetrics';
+import {
+  hydraSidebarBrandBandHeightPx,
+  hydraSidebarHeaderHeightPx,
+  hydraSidebarWidthPx,
+} from './hydraMenuMetrics';
 
 /** Figma **Customize Theme** `Style/lineWidthFocus` → **Colors** `Scale/value-4`. */
 export const hydraLineWidthFocus = 4;
@@ -56,10 +60,14 @@ export const hydraDarkAlias = theme.getDesignToken({
 
 /** Layout shell metrics derived from `sizeUnit` / `sizeStep` (no magic pixel literals in UI). */
 export const shellLayout = {
-  /** Figma `Sidebar` logo band + main shell header row (`hydraSidebarBrandBandHeightPx`). */
+  /** Main shell top bar row (`hydraSidebarBrandBandHeightPx`). */
   headerHeight: hydraSidebarBrandBandHeightPx,
-  /** Figma `Sidebar` width 256px = `sizeUnit` 4 × 64. */
-  siderWidth: hydraLightAlias.sizeUnit * 64,
+  /** Figma `Sidebar` logo band (84px). */
+  siderHeaderHeight: hydraSidebarHeaderHeightPx,
+  /** Figma `Sidebar` width 230px. */
+  siderWidth: hydraSidebarWidthPx,
+  /** Spec side rails keep their earlier 256px base (`sizeUnit` 4 × 64); not tied to the sidebar. */
+  specRailBaseWidth: hydraLightAlias.sizeUnit * 64,
   siderCollapsedWidth: hydraLightAlias.sizeUnit * 18,
   contentMinHeight: hydraLightAlias.sizeStep * 80,
   topBarSearchWidth: hydraLightAlias.sizeUnit * 55,

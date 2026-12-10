@@ -2,12 +2,13 @@ import { Flex, Typography, theme } from '../ui/antd';
 
 import { rsfcLogoSvgUrl } from '../assets/brand/rsfcLogoUrls';
 import {
+  hydraSidebarBrandNameRowWidthPx,
   hydraSidebarRsfcLogoHeightPx,
   hydraSidebarRsfcLogoMark,
   hydraSidebarRsfcLogoWidthPx,
   hydraSidebarRsfcLogoWordmark,
 } from '../theme/hydraMenuMetrics';
-import { brandFontFamily, hydraTextStyleToReactCss, hydraTitleHeading5 } from '../theme/hydraTypography';
+import { brandFontFamily, hydraBaseMedium, hydraTextStyleToReactCss } from '../theme/hydraTypography';
 
 type Props = { collapsed: boolean };
 
@@ -59,8 +60,8 @@ function RsfcLockup() {
 }
 
 /**
- * Sidebar header above the menu: Figma `RSFC_logo` (120×29) + **ConnectED**
- * (`Title/Heading 5` / Barlow Medium).
+ * Sidebar header above the menu: Figma `Logo` (149×36) with **ConnectED** under it
+ * (`Base/Medium`, centred in the 143px `Frame 1` row).
  */
 export function ConnectedSidebarBrand({ collapsed }: Props) {
   const { token } = theme.useToken();
@@ -83,16 +84,17 @@ export function ConnectedSidebarBrand({ collapsed }: Props) {
   }
 
   return (
-    <Flex align="center" justify="space-between" style={{ width: '100%', minWidth: 0 }} aria-label="ConnectED">
+    <Flex vertical align="flex-start" style={{ width: '100%', minWidth: 0 }} aria-label="ConnectED">
       <RsfcLockup />
       <Typography.Text
         style={{
           color: token.colorTextLightSolid,
           fontFamily: brandFontFamily,
-          ...hydraTextStyleToReactCss(hydraTitleHeading5),
+          ...hydraTextStyleToReactCss(hydraBaseMedium),
+          width: hydraSidebarBrandNameRowWidthPx,
+          textAlign: 'center',
           margin: 0,
           whiteSpace: 'nowrap',
-          flexShrink: 0,
         }}
       >
         ConnectED
