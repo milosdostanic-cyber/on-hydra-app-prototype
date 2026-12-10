@@ -43,8 +43,8 @@ export function SpecWorkspaceRegions({
   const [rightOpen, setRightOpen] = useState(false);
   const [workspaceRef, scrollFit] = useSpecScrollFit();
 
-  const leftWidth = shellLayout.siderWidth;
-  const rightWidth = shellLayout.siderWidth + token.paddingXL * 4;
+  const leftWidth = shellLayout.specRailBaseWidth;
+  const rightWidth = shellLayout.specRailBaseWidth + token.paddingXL * 4;
   // Match the visible shell area so both rails stay fully on screen. On viewports
   // too short for a usable workspace, keep the page scroll instead.
   const measuredHeight =

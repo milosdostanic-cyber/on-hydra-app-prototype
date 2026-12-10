@@ -4,31 +4,40 @@
  * Sidebar frame metrics ↔ Figma `Sidebar` (`662:10029`) / nested `Logo Placeholder`, `Menu`, `BT Collapse/Expand`.
  */
 
-/** Figma `Logo Placeholder` frame height — shell header row matches this for alignment. */
+/** Main shell top bar height (the header row beside the sidebar). Not the sidebar logo band. */
 export const hydraSidebarBrandBandHeightPx = 62;
 
-/** Figma `RSFC_logo` (740:78253) outer box on `Logo Placeholder`. */
-export const hydraSidebarRsfcLogoWidthPx = 120;
-export const hydraSidebarRsfcLogoHeightPx = 29;
+/** Figma `Sidebar` (662:10029) width. */
+export const hydraSidebarWidthPx = 230;
 
-/** Cube mark leaf inside `RSFC_logo`. */
+/** Figma `Logo Placeholder` instance in `Sidebar` (768:62254): height of the dark logo band. */
+export const hydraSidebarHeaderHeightPx = 84;
+
+/** Figma `Logo` (740:78253) outer box on `Logo Placeholder`. */
+export const hydraSidebarRsfcLogoWidthPx = 149;
+export const hydraSidebarRsfcLogoHeightPx = 36;
+
+/** Cube mark leaf inside `Logo` (`Group 1`). */
 export const hydraSidebarRsfcLogoMark = {
-  width: 27.840415954589844,
-  height: 27.96429443359375,
+  width: 34.56855392456055,
+  height: 34.714298248291016,
   left: 0,
   top: 0,
 } as const;
 
-/** Wordmark leaf inside `RSFC_logo`. */
+/** Wordmark leaf inside `Logo` (`Layer 1-2`). */
 export const hydraSidebarRsfcLogoWordmark = {
-  width: 89.24786376953125,
-  height: 22.68994903564453,
-  left: 30.196584701538086,
-  top: 2.735849142074585,
+  width: 110.81609344482422,
+  height: 28.166833877563477,
+  left: 37.49409103393555,
+  top: 3.396226406097412,
 } as const;
 
+/** Figma `Frame 1` under the logo: "ConnectED" is centred in this row. */
+export const hydraSidebarBrandNameRowWidthPx = 143;
+
 /** Figma `BT Collapse/Expand` — offset from top of sidebar (`Sidebar` root). */
-export const hydraSidebarCollapseTriggerTopPx = 51;
+export const hydraSidebarCollapseTriggerTopPx = 79;
 
 /** Square menu / submenu rows (no rounded item plates). */
 export const hydraMenuItemBorderRadius = 0;
