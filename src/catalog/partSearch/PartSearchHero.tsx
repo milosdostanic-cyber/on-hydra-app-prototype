@@ -1,0 +1,95 @@
+
+import { useHydraColorMode } from '../../context/HydraThemeContext';
+import { sidebarSemanticsFor } from '../../theme/sidebarSemantics';
+import { hydraTextStyleToReactCss, hydraTitleHeading3 } from '../../theme/hydraTypography';
+import { AppSearchInput, Button, Flex, Typography, theme } from '../../ui/antd';
+
+type Props = {
+  value: string;
+  onChange: (value: string) => void;
+  onSearch: () => void;
+  onClear: () => void;
+};
+
+/** Figma: 942 px = input 853 + gap 8 + Search button 81. */
+const SEARCH_ROW_WIDTH = 942;
+
+/**
+ * V2 hero (Figma Part Search - RSFC 11435:5484): a navy band the full width of the content area, right under the
+ * breadcrumb, with the title and the search. One search for every module, so the results card has no search row of its
+ * own. "Download Fabrication ITM content" is not here: it is a link on the "Browse by Categories" row (Miloš, 9 Dec 2026),
+ * so it cannot be cut off beside the search on a narrow screen.
+ */
+export function PartSearchHero({ value, onChange, onSearch, onClear }: Props) {
+  const { token } = theme.useToken();
+  const { colorMode } = useHydraColorMode();
+  const bandWidth = token.sizeUnit * 100;
+  const bandHeight = token.sizeUnit * 42.5;
+
+  return (
+    <Flex
+      vertical
+      justify="center"
+      align="center"
+      gap={token.margin}
+      style={{
+        position: 'relative',
+        overflow: 'hidden',
+        boxSizing: 'border-box',
+        padding: token.paddingMD,
+        background: sidebarSemanticsFor(colorMode).colorSidebar,
+      }}
+    >
+      {/* Figma 11423:4720. "Band · blue": 400 x 170 at the top right. "Corner · light": 200 x 120 at the top left. The hero
+          cuts off what is below its own height. */}
+      <img
+        alt=""
+        aria-hidden
+        src="/assets/catalog/part-search/hero-band-blue.svg"
+        width={bandWidth}
+        height={bandHeight}
+        style={{ position: 'absolute', insetBlockStart: 0, insetInlineEnd: 0, pointerEvents: 'none' }}
+      />
+      <img
+        alt=""
+        aria-hidden
+        src="/assets/catalog/part-search/hero-corner-light.svg"
+        width={bandWidth / 2}
+        height={token.sizeUnit * 30}
+        style={{ position: 'absolute', insetBlockStart: 0, insetInlineStart: 0, pointerEvents: 'none' }}
+      />
+      <Typography.Title
+        level={1}
+        style={{
+          ...hydraTextStyleToReactCss(hydraTitleHeading3),
+          position: 'relative',
+          margin: 0,
+          textAlign: 'center',
+          color: token.colorTextLightSolid,
+        }}
+      >
+        One Part Search. Every ConnectED Workflow.
+      </Typography.Title>
+      <Flex align="center" justify="center" style={{ position: 'relative', width: '100%' }}>
+        <Flex role="search" align="center" gap={token.paddingXS} style={{ width: '100%', maxWidth: SEARCH_ROW_WIDTH }}>
+          <AppSearchInput
+            allowClear
+            size="large"
+            aria-label="Search parts"
+            placeholder="Search by figure number, name or description"
+            value={value}
+            onChange={(event) => {
+              onChange(event.target.value);
+              if (!event.target.value) onClear();
+            }}
+            onPressEnter={onSearch}
+            style={{ flex: 1 }}
+          />
+          <Button type="primary" size="large" onClick={onSearch}>
+            Search
+          </Button>
+        </Flex>
+      </Flex>
+    </Flex>
+  );
+}

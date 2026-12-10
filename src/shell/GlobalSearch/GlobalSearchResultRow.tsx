@@ -78,7 +78,7 @@ export function GlobalSearchResultRow({ result, selected, onSelect, onHover }: P
             <img
               alt=""
               src={result.thumbnailUrl}
-              style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: token.borderRadius }}
+              style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: token.borderRadius }}
             />
           ) : (
             <Icon />

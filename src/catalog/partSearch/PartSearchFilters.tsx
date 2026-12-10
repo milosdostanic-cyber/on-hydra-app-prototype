@@ -1,8 +1,11 @@
 import { hydraBaseNormal, hydraTextStyleToReactCss, hydraTitleHeading5 } from '../../theme/hydraTypography';
-import { Card, Checkbox, Flex, Form, Select, Typography, theme } from '../../ui/antd';
+import { Card, Checkbox, Flex, Form, Select, Tooltip, Typography, theme } from '../../ui/antd';
 import {
+  comparePartSearchFilterValues,
   countActivePartSearchFilters,
+  matchesPartSearchSizeInput,
   PART_SEARCH_FILTER_KEYS,
+  partSearchFilterValueLabel,
   type PartSearchFilterKey,
   type PartSearchFilters as Filters,
 } from './partSearchCatalog.demo';
@@ -11,6 +14,7 @@ import {
 const FILTER_PANEL_WIDTH = 238;
 
 export const PART_SEARCH_FILTER_LABELS: Record<PartSearchFilterKey, { label: string; noun: string }> = {
+  size: { label: 'Size', noun: 'sizes' },
   brand: { label: 'Brand', noun: 'brands' },
   productType: { label: 'Product type', noun: 'product types' },
   origin: { label: 'Origin', noun: 'origins' },
@@ -43,11 +47,11 @@ function FilterSelect({
   const { token } = theme.useToken();
   const { label, noun } = PART_SEARCH_FILTER_LABELS[groupKey];
   const baseText = hydraTextStyleToReactCss(hydraBaseNormal);
-  const values = [...new Set([...options, ...selected])];
+  const values = [...new Set([...options, ...selected])].sort((a, b) => comparePartSearchFilterValues(groupKey, a, b));
   const rows = values.map((value) => {
     const count = countFor(groupKey, value);
     // No part with this value: it stays in the list so the list does not jump, but it cannot be picked.
-    return { value, label: value, count, disabled: count === 0 && !selected.includes(value) };
+    return { value, label: partSearchFilterValueLabel(groupKey, value), count, disabled: count === 0 && !selected.includes(value) };
   });
 
   return (
@@ -61,8 +65,26 @@ function FilterSelect({
         onChange={onChange}
         options={rows}
         maxTagCount="responsive"
+        // "+ 2 ..." hides some picked values. The tooltip lists them, one per line, so the user can see what is picked.
+        maxTagPlaceholder={(omitted) => (
+          <Tooltip
+            title={
+              <Flex vertical gap={token.marginXXS}>
+                {omitted.map((item) => (
+                  <span key={String(item.value)}>{String(item.label)}</span>
+                ))}
+              </Flex>
+            }
+          >
+            <span>+ {omitted.length} ...</span>
+          </Tooltip>
+        )}
         menuItemSelectedIcon={null}
-        showSearch={{ optionFilterProp: 'label' }}
+        showSearch={
+          groupKey === 'size'
+            ? { filterOption: (input, option) => (option ? matchesPartSearchSizeInput(String(option.value), input) : false) }
+            : { optionFilterProp: 'label' }
+        }
         notFoundContent={
           <Typography.Text type="secondary" style={{ display: 'block', padding: token.paddingXS }}>
             No {noun} match.
@@ -111,7 +133,7 @@ export function PartSearchFilters({ value, options, onChange, onClear, countFor 
       }}
       styles={{ body: { padding: token.paddingMD } }}
     >
-      <Flex vertical gap={token.padding} aria-label="Filters" role="region">
+      <Flex vertical gap={token.paddingXS} aria-label="Filters" role="region">
         <Flex justify="space-between" align="center" style={{ minHeight: token.controlHeightSM }}>
           <Typography.Text style={hydraTextStyleToReactCss(hydraTitleHeading5)}>
             Filters{active > 0 ? ` (${active})` : ''}
@@ -123,7 +145,7 @@ export function PartSearchFilters({ value, options, onChange, onClear, countFor 
           <Typography.Text type="secondary">No filters for these results.</Typography.Text>
         ) : null}
         <Form layout="vertical" component="div">
-          <Flex vertical gap={token.padding}>
+          <Flex vertical gap={token.paddingXS}>
             {visible.map((key) => (
               <FilterSelect
                 key={key}

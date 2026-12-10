@@ -107,6 +107,9 @@ export function AppShell() {
             flex: 1,
             minHeight: 0,
             overflow: 'auto',
+            // This area scrolls, not the page. Keep room for the scrollbar always, so a short page (last page of
+            // results, a search with one match) does not shift the content sideways when the scrollbar goes away.
+            scrollbarGutter: 'stable',
             margin: 0,
             paddingTop: productCatalogFullBleed ? 0 : token.paddingLG,
             paddingBottom: token.paddingLG,

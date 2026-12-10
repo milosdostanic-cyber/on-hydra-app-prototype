@@ -7,6 +7,8 @@ import {
   hydraLargeMedium,
   hydraTextStyleToReactCss,
 } from '../../theme/hydraTypography';
+import { HydraColorfulTag } from '../../ui/HydraTag';
+import { useProductPhotoWellBg } from '../productPhotoWell';
 import { Card, Flex, Typography, theme } from '../../ui/antd';
 import { formatPartSearchSizeRange, partSearchDisplayName, type PartSearchPart } from './partSearchCatalog.demo';
 
@@ -65,11 +67,23 @@ export function PartSearchPartImage({
  * a 128 px photo box, then the name (Large/Medium, one line), "Brand · Figure 7811" with the figure in Medium, and
  * the description (two lines, secondary). The whole card opens the part page; on hover the border turns blue and the
  * photo grows a little.
+ *
+ * V2 (`details="tags"`) drops the description, which mostly repeats the name. Instead it shows the two facts that
+ * decide whether the part fits the job: the size range and the material.
  */
-export function PartSearchPartCard({ item, onOpen }: { item: PartSearchPart; onOpen: () => void }) {
+export function PartSearchPartCard({
+  item,
+  onOpen,
+  details = 'description',
+}: {
+  item: PartSearchPart;
+  onOpen: () => void;
+  details?: 'description' | 'tags';
+}) {
   const { token } = theme.useToken();
   const [highlighted, setHighlighted] = useState(false);
   const imageHeight = token.controlHeight * 4;
+  const photoWellBg = useProductPhotoWellBg();
   const name = partSearchDisplayName(item);
   return (
     <Card
@@ -108,7 +122,7 @@ export function PartSearchPartCard({ item, onOpen }: { item: PartSearchPart; onO
           height: imageHeight,
           flex: 'none',
           overflow: 'hidden',
-          background: token.colorFillQuaternary,
+          background: photoWellBg,
           borderBottom: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}`,
         }}
       >
@@ -127,13 +141,13 @@ export function PartSearchPartCard({ item, onOpen }: { item: PartSearchPart; onO
             {item.figure}
           </Typography.Text>
         </Typography.Text>
-        {item.description ? (
+        {details === 'description' && item.description ? (
           <Typography.Paragraph
             ellipsis={{ rows: 2, tooltip: item.description }}
             // `pretty` keeps a single word from ending up alone on the last line.
             style={{
               ...hydraTextStyleToReactCss(hydraBaseNormal),
-              color: token.colorTextSecondary,
+              color: token.colorTextDescription,
               margin: 0,
               textWrap: 'pretty',
             }}
@@ -142,6 +156,25 @@ export function PartSearchPartCard({ item, onOpen }: { item: PartSearchPart; onO
           </Typography.Paragraph>
         ) : null}
       </Flex>
+      {details === 'tags' ? (
+        // V2 footer: one colour per kind of fact (size = blue, material = purple), never per value, so the colour tells
+        // the reader what the tag is. A line above keeps it apart from the name, and it sticks to the bottom so tags
+        // line up across a row.
+        <Flex
+          gap={token.marginXS}
+          wrap="wrap"
+          style={{
+            flex: 'none',
+            // Same space above and below the tags, so they sit in the middle between the line and the card edge.
+            padding: token.paddingSM,
+            alignItems: 'center',
+            borderBlockStart: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}`,
+          }}
+        >
+          <HydraColorfulTag preset="blue">{partSearchSizesLabel(item.sizes)}</HydraColorfulTag>
+          {item.material ? <HydraColorfulTag preset="purple">{item.material}</HydraColorfulTag> : null}
+        </Flex>
+      ) : null}
     </Card>
   );
 }

@@ -78,7 +78,7 @@ function VariationThumbnail({ variation, size }: { variation: PartVariationRow; 
         style={{
           width: size,
           height: size,
-          objectFit: 'cover',
+          objectFit: 'contain',
           borderRadius: token.borderRadiusSM,
           flexShrink: 0,
         }}

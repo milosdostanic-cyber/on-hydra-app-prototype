@@ -1,10 +1,9 @@
 import {
   AppstoreOutlined,
   DownloadOutlined,
-  LeftOutlined,
   TableOutlined,
 } from "@ant-design/icons";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   useLocation,
   useNavigate,
@@ -15,10 +14,14 @@ import {
 import { AppliedFilterTag } from "../../bom/components/AppliedFilterTag";
 import { unifiedSearchPartPath } from "../../catalog/catalogPartNavigation";
 import { BomPageHeader } from "../../bom/layout/BomPageHeader";
+import { PartSearchHero } from "../../catalog/partSearch/PartSearchHero";
+import { usePartSearchVersion } from "../../catalog/partSearch/usePartSearchVersion";
 import {
+  PART_SEARCH_MOTION_CSS,
   PartSearchCategoryCards,
   type PartSearchCategoryCard,
 } from "../../catalog/partSearch/PartSearchCategoryCards";
+import { PartSearchCategoryPanel } from "../../catalog/partSearch/PartSearchCategoryPanel";
 import {
   PART_SEARCH_FILTER_LABELS,
   PartSearchFilters,
@@ -30,6 +33,7 @@ import {
   partSearchSizesLabel,
 } from "../../catalog/partSearch/PartSearchPartCard";
 import {
+  comparePartSearchFilterValues,
   countActivePartSearchFilters,
   EMPTY_PART_SEARCH_FILTERS,
   isPartInPath,
@@ -39,6 +43,7 @@ import {
   PART_SEARCH_PARTS,
   PART_SEARCH_TREE,
   partSearchDisplayName,
+  partSearchFilterValueLabel,
   partSearchNodeImage,
   partSearchPartKey,
   partSearchRelevance,
@@ -63,6 +68,7 @@ import {
   message,
   Pagination,
   Segmented,
+  Select,
   Table,
   Typography,
   theme,
@@ -102,6 +108,9 @@ export function PartSearchPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
+  // V1 is the current layout; V2 is the Figma "hero, tiles above results" layout. The top bar switch sets it.
+  const [version] = usePartSearchVersion();
+  const isV2 = version === "v2";
 
   useEffect(() => {
     if (projectId) setLastScopedProjectId(projectId);
@@ -135,15 +144,9 @@ export function PartSearchPage() {
     : DEFAULT_PAGE_SIZE;
   const [queryDraft, setQueryDraft] = useState(query);
   useEffect(() => setQueryDraft(query), [query]);
-  // Long category levels: only the first rows show until "Show all"; a filter field finds a tile by name. Both reset
-  // when the level changes.
-  const pathKey = path.join("/");
-  const [categoryFilter, setCategoryFilter] = useState("");
-  const [categoriesExpanded, setCategoriesExpanded] = useState(false);
-  useEffect(() => {
-    setCategoryFilter("");
-    setCategoriesExpanded(false);
-  }, [pathKey]);
+  // The top category whose dropdown panel is open (V1 and V2). Opening one does not filter; picking in it does.
+  const [openFamilyId, setOpenFamilyId] = useState<string | null>(null);
+  const closeFamily = useCallback(() => setOpenFamilyId(null), []);
 
   /** Writes the URL. Category moves push (Back goes up a level); everything else replaces. Page goes back to 1. */
   const update = (
@@ -223,7 +226,7 @@ export function PartSearchPage() {
     for (const key of PART_SEARCH_FILTER_KEYS)
       options[key] = [
         ...new Set(inScope.flatMap((p) => partSearchValues(p, key))),
-      ].sort(byText);
+      ].sort((a, b) => comparePartSearchFilterValues(key, a, b));
     return options;
   }, [inScope]);
   const countFor = (key: PartSearchFilterKey, value: string) =>
@@ -242,25 +245,13 @@ export function PartSearchPage() {
         matchesPartSearchQuery(p, query) &&
         matchesPartSearchFilters(p, filters),
     ).length;
-  // Photo cards for the next level down. Empty on the last level.
-  const childNodes = nodes.length ? nodes[nodes.length - 1].children : PART_SEARCH_TREE;
-  const categoryCards: PartSearchCategoryCard[] = childNodes.map((node) => ({
+  // The six top categories. Both versions show them as tiles; a tile opens a dropdown panel with every level below it.
+  const topCards: PartSearchCategoryCard[] = PART_SEARCH_TREE.map((node) => ({
     id: node.id,
     label: node.label,
-    image: partSearchNodeImage(validPath, node),
-    count: countIn([...validPath, node.id]),
+    image: partSearchNodeImage([], node),
+    count: countIn([node.id]),
   }));
-  // Up to 2 rows of 4 show at once; a longer level gets "Show all N categories" and the filter field.
-  const categoryLimit = 8;
-  const manyCategories = categoryCards.length > categoryLimit;
-  const categoryQuery = categoryFilter.trim().toLowerCase();
-  const matchedCategoryCards = categoryQuery
-    ? categoryCards.filter((card) => card.label.toLowerCase().includes(categoryQuery))
-    : categoryCards;
-  const collapsibleCategories = manyCategories && !categoryQuery;
-  const shownCategoryCards =
-    collapsibleCategories && !categoriesExpanded ? matchedCategoryCards.slice(0, categoryLimit) : matchedCategoryCards;
-  const parentLabel = nodes.length > 1 ? nodes[nodes.length - 2].label : "all categories";
 
   const total = results.length;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -284,7 +275,7 @@ export function PartSearchPage() {
     filters[key].map((value) => ({
       key,
       value,
-      label: `${PART_SEARCH_FILTER_LABELS[key].label}: ${value}`,
+      label: `${PART_SEARCH_FILTER_LABELS[key].label}: ${partSearchFilterValueLabel(key, value)}`,
     })),
   );
   const activeFilters = countActivePartSearchFilters(filters);
@@ -353,9 +344,14 @@ export function PartSearchPage() {
     );
   };
 
+  // The list fades in when the category changes (`key` restarts it); a new search or filter does not replay it.
+  const pathKey = path.join("/");
   const renderGrid = () => (
     <div
+      key={pathKey}
+      className="part-search-fade"
       style={{
+        animation: `part-search-fade ${token.motionDurationMid} ${token.motionEaseOut} backwards`,
         display: "grid",
         // Always 4 cards in a row, like a store listing.
         gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
@@ -363,10 +359,12 @@ export function PartSearchPage() {
         padding: token.paddingMD,
       }}
     >
+      <style>{PART_SEARCH_MOTION_CSS}</style>
       {visible.map((item) => (
         <PartSearchPartCard
           key={item.id}
           item={item}
+          details={isV2 ? "tags" : "description"}
           onOpen={() => openPart(item)}
         />
       ))}
@@ -444,99 +442,89 @@ export function PartSearchPage() {
 
   const hasTags = Boolean(scopeLabel || query || chips.length > 0);
 
-  return (
-    <div
-      style={{
-        width: "100%",
-        boxSizing: "border-box",
-        padding: token.paddingLG,
-        background: token.colorBgLayout,
-      }}
-    >
-      {/* Figma Part Search - RSFC, "1.1 All matches, cards" (11415:27905). */}
-      <Flex vertical gap={token.paddingLG} style={shellContentRailStyle}>
-        {/* Download is not in the Figma frame: it keeps the ConnectED ITM download (Revit is next to the level name). */}
-        <BomPageHeader
-          title="Part Search"
-          description="Find parts by category, figure number or keyword."
-          actions={download}
-        />
-
-        <Flex gap={token.padding} align="stretch">
-          {/* The filters stay in view while the results scroll. */}
-          <div style={{ flex: "none" }}>
-            <div style={{ position: "sticky", insetBlockStart: token.padding }}>
-              <PartSearchFilters
-                value={filters}
-                options={filterOptions}
-                onChange={changeFilters}
-                onClear={clearFilters}
-                countFor={countFor}
-              />
-            </div>
-          </div>
-
-          <Flex vertical gap={token.paddingLG} style={{ flex: 1, minWidth: 0 }}>
-            <Flex vertical gap={token.paddingXS} role="region" aria-label="Categories">
-              {/* Top level: "Browse by Categories". Inside a category: a Back button above (one level up; from the first level
-                  that is all categories), then the category's name. The path itself is in the page breadcrumb. */}
-              {validPath.length > 0 ? (
-                <div>
-                  <Button
-                    icon={<LeftOutlined />}
-                    aria-label={`Back to ${parentLabel}`}
-                    onClick={() => goToPath(validPath.slice(0, -1))}
+  const listTitle = (
+    <Flex align="baseline" gap={token.marginXS} wrap="wrap" role="status" aria-live="polite">
+                  <Typography.Title
+                    level={3}
+                    style={{ ...hydraTextStyleToReactCss(hydraTitleHeading5), margin: 0, textWrap: "balance" }}
                   >
-                    {validPath.length > 1 ? `Back to ${parentLabel}` : "Back"}
-                  </Button>
-                </div>
-              ) : null}
-              <Flex align="center" gap={token.marginSM} style={{ minHeight: token.controlHeight }}>
-                <Typography.Title
-                  level={2}
-                  style={{ ...hydraTextStyleToReactCss(hydraTitleHeading5), margin: 0, textWrap: "balance", flex: 1 }}
-                >
-                  {scopeLabel || "Browse by Categories"}
-                </Typography.Title>
-                {manyCategories ? (
-                  <AppSearchInput
-                    allowClear
-                    size="middle"
-                    aria-label="Filter categories"
-                    placeholder={`Filter ${categoryCards.length} categories`}
-                    value={categoryFilter}
-                    onChange={(event) => setCategoryFilter(event.target.value)}
-                    style={{ flex: "none", width: token.controlHeight * 8 }}
+                    {nodes.length ? nodes.map((node) => node.label).join(" › ") : "All parts"}
+                  </Typography.Title>
+                  <Typography.Text style={{ color: token.colorTextSecondary }}>{partsLabel(total)}</Typography.Text>
+                </Flex>
+  );
+  const sortControl = (
+    <Flex align="center" gap={token.paddingXS}>
+                    <Typography.Text id="part-search-sort-label" style={{ color: token.colorTextSecondary, whiteSpace: "nowrap" }}>
+                      Sort by
+                    </Typography.Text>
+                    <Select<SortKey>
+                      size="middle"
+                      aria-labelledby="part-search-sort-label"
+                      value={sort}
+                      options={SORT_OPTIONS}
+                      onChange={(value) => update({ sort: value === "relevance" ? null : value })}
+                      style={{ width: token.controlHeight * 5.5 }}
+                    />
+                  </Flex>
+  );
+  const viewSwitch = (
+    <Segmented<ResultsView>
+                    aria-label="Results view"
+                    value={view}
+                    options={[
+                      { value: "cards", icon: <AppstoreOutlined aria-label="Cards" />, tooltip: "Cards" },
+                      { value: "table", icon: <TableOutlined aria-label="Table" />, tooltip: "Table" },
+                    ]}
+                    onChange={(value) => update({ view: value === "cards" ? null : value }, { keepPage: true })}
                   />
-                ) : null}
-                {revitDownload}
-              </Flex>
-              {shownCategoryCards.length > 0 ? (
-                <PartSearchCategoryCards
-                  cards={shownCategoryCards}
-                  onOpen={(id) => goToPath([...validPath, id])}
-                />
-              ) : null}
-              {categoryQuery && matchedCategoryCards.length === 0 ? (
-                <Typography.Text style={{ color: token.colorTextSecondary }}>
-                  {`No category matches "${categoryFilter.trim()}". `}
-                  <Typography.Link onClick={() => setCategoryFilter("")}>Clear</Typography.Link>
-                </Typography.Text>
-              ) : null}
-              {collapsibleCategories ? (
-                <div>
-                  <Button type="link" style={{ paddingInline: 0 }} onClick={() => setCategoriesExpanded((open) => !open)}>
-                    {categoriesExpanded ? "Show fewer" : `Show all ${categoryCards.length} categories`}
-                  </Button>
-                </div>
-              ) : null}
-            </Flex>
-
-            {/* A line between browsing categories and the parts list, so the two read as separate sections. */}
-            <Divider style={{ margin: 0 }} />
-
-            {/* UX-007: card padding 0; toolbar, results and footer carry the spacing. */}
-            <Card
+  );
+  // The dropdown panel of the open top category, the same on V1 and V2 (Ivan, 9 Dec 2026): it lies over the content, so
+  // nothing moves. Opening a tile does not filter. Picking "All ..." or an item filters and closes it; the tile of the
+  // filtering category keeps a blue line, and opening it again shows the picked subcategory and item.
+  const openFamily = PART_SEARCH_TREE.find((node) => node.id === openFamilyId);
+  const categoryTiles = (variant: "compact" | "wide") => (
+    <PartSearchCategoryCards
+      variant={variant}
+      cards={topCards}
+      activeId={openFamily?.id}
+      currentId={validPath[0]}
+      onDismiss={closeFamily}
+      onOpen={(id) => setOpenFamilyId((openId) => (openId === id ? null : id))}
+      renderPanel={
+        openFamily
+          ? (joinedEdge) => (
+              <PartSearchCategoryPanel
+                node={openFamily}
+                path={validPath}
+                onSelect={(itemPath, keepOpen) => {
+                  goToPath(itemPath);
+                  if (!keepOpen) closeFamily();
+                }}
+                onClose={closeFamily}
+                countIn={countIn}
+                extra={revitDownload}
+                joinedEdge={joinedEdge}
+              />
+            )
+          : undefined
+      }
+    />
+  );
+  // V1 categories: the six top tiles under the page title.
+  const categoriesSection = (
+    <Flex vertical gap={token.paddingXS} role="region" aria-label="Categories">
+      <Flex align="center" gap={token.marginSM} style={{ minHeight: token.controlHeight }}>
+        <Typography.Title level={2} style={{ ...hydraTextStyleToReactCss(hydraTitleHeading5), margin: 0, flex: 1 }}>
+          Browse by Categories
+        </Typography.Title>
+      </Flex>
+      {categoryTiles("compact")}
+    </Flex>
+  );
+  // UX-007: card padding 0; toolbar, results and footer carry the spacing.
+  const resultsCard = (
+    <Card
               variant="borderless"
               styles={{ body: { padding: 0, display: "flex", flexDirection: "column" } }}
               style={{ borderRadius: token.borderRadiusLG, boxShadow: token.boxShadowTertiary, overflow: "hidden" }}
@@ -550,18 +538,19 @@ export function PartSearchPage() {
                   borderBottom: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}`,
                 }}
               >
-                {/* What the list shows: the picked category path (or all parts) and how many parts match. */}
-                <Flex align="baseline" gap={token.marginXS} wrap="wrap" role="status" aria-live="polite">
-                  <Typography.Title
-                    level={3}
-                    style={{ ...hydraTextStyleToReactCss(hydraTitleHeading5), margin: 0, textWrap: "balance" }}
-                  >
-                    {nodes.length ? nodes.map((node) => node.label).join(" › ") : "All parts"}
-                  </Typography.Title>
-                  <Typography.Text style={{ color: token.colorTextSecondary }}>{partsLabel(total)}</Typography.Text>
-                </Flex>
-                {/* UX-001: 20 px between independent controls. UX-005: search input + primary Search button, 8 px apart. */}
-                <Flex align="center" gap={token.paddingMD}>
+                {isV2 ? (
+                  <Flex justify="space-between" align="center" wrap="wrap" gap={token.paddingSM}>
+                    {listTitle}
+                    <Flex align="center" gap={token.paddingMD}>
+                      {sortControl}
+                      {viewSwitch}
+                    </Flex>
+                  </Flex>
+                ) : (
+                  <>
+                    {listTitle}
+                    {/* UX-001: 20 px between independent controls. UX-005: search input + primary Search button, 8 px apart. */}
+                    <Flex align="center" gap={token.paddingMD}>
                   <Flex role="search" align="center" gap={token.paddingXS} style={{ flex: 1, minWidth: 0 }}>
                     <AppSearchInput
                       allowClear
@@ -580,16 +569,11 @@ export function PartSearchPage() {
                       Search
                     </Button>
                   </Flex>
-                  <Segmented<ResultsView>
-                    aria-label="Results view"
-                    value={view}
-                    options={[
-                      { value: "cards", icon: <AppstoreOutlined aria-label="Cards" />, tooltip: "Cards" },
-                      { value: "table", icon: <TableOutlined aria-label="Table" />, tooltip: "Table" },
-                    ]}
-                    onChange={(value) => update({ view: value === "cards" ? null : value }, { keepPage: true })}
-                  />
-                </Flex>
+                      {sortControl}
+                      {viewSwitch}
+                    </Flex>
+                  </>
+                )}
                 {hasTags ? (
                   <Flex gap={token.marginXS} wrap="wrap" align="center">
                     {scopeLabel ? (
@@ -647,6 +631,106 @@ export function PartSearchPage() {
                 </>
               )}
             </Card>
+  );
+
+  const filtersPanel = (
+    <div style={{ flex: "none" }}>
+      <div style={{ position: "sticky", insetBlockStart: token.padding }}>
+        <PartSearchFilters
+          value={filters}
+          options={filterOptions}
+          onChange={changeFilters}
+          onClear={clearFilters}
+          countFor={countFor}
+        />
+      </div>
+    </div>
+  );
+
+  // V2 categories (Lucas and Ivan, 9 Dec 2026): the same tiles and dropdown, with the Fabrication ITM download beside the title.
+  const v2CategoriesSection = (
+    <Flex vertical gap={token.paddingXS} role="region" aria-label="Categories">
+      <Flex align="center" justify="space-between" gap={token.marginSM} wrap="wrap" style={{ minHeight: token.controlHeight }}>
+        <Typography.Title
+          level={2}
+          style={{ ...hydraTextStyleToReactCss(hydraTitleHeading5), margin: 0, color: token.colorLinkHover }}
+        >
+          Browse by Categories
+        </Typography.Title>
+        {/* Default (outlined) button: more visible than a link, but not primary, so Search stays the main action. */}
+        <Button
+          icon={<DownloadOutlined />}
+          onClick={() => message.info("Stub: the full ASC database (Fabrication ITM) would download.")}
+        >
+          Download Fabrication ITM content
+        </Button>
+      </Flex>
+      {categoryTiles("wide")}
+    </Flex>
+  );
+
+  // V2 (Figma 11435:5484): the hero runs the full width of the content area, right under the breadcrumb. Under it, with
+  // 24 px padding: categories across the full width, then the filters and the results starting on the same line.
+  if (isV2)
+    return (
+      <div style={{ width: "100%", boxSizing: "border-box", background: token.colorBgLayout }}>
+        <PartSearchHero
+          value={queryDraft}
+          onChange={setQueryDraft}
+          onSearch={runSearch}
+          onClear={() => query && update({ q: null })}
+        />
+        <div style={{ padding: token.paddingLG }}>
+          <Flex vertical gap={token.padding} style={shellContentRailStyle}>
+            {v2CategoriesSection}
+            <Divider style={{ margin: 0 }} />
+            {/* "stretch", not "flex-start": the filters column must be as tall as the results, or the sticky filters have no room to move. */}
+            <Flex gap={token.padding} align="stretch">
+              {filtersPanel}
+              <div style={{ flex: 1, minWidth: 0 }}>{resultsCard}</div>
+            </Flex>
+          </Flex>
+        </div>
+      </div>
+    );
+
+  return (
+    <div
+      style={{
+        width: "100%",
+        boxSizing: "border-box",
+        padding: token.paddingLG,
+        background: token.colorBgLayout,
+      }}
+    >
+      {/* Figma Part Search - RSFC, "1.1 All matches, cards" (11415:27905). */}
+      <Flex vertical gap={token.paddingLG} style={shellContentRailStyle}>
+        {/* Download is not in the Figma frame: it keeps the ConnectED ITM download (Revit is next to the level name). */}
+        <BomPageHeader
+          title="Part Search"
+          description="Find parts by category, figure number or keyword."
+          actions={download}
+        />
+
+        <Flex gap={token.padding} align="stretch">
+          {/* The filters stay in view while the results scroll. */}
+          <div style={{ flex: "none" }}>
+            <div style={{ position: "sticky", insetBlockStart: token.padding }}>
+              <PartSearchFilters
+                value={filters}
+                options={filterOptions}
+                onChange={changeFilters}
+                onClear={clearFilters}
+                countFor={countFor}
+              />
+            </div>
+          </div>
+
+          <Flex vertical gap={token.paddingLG} style={{ flex: 1, minWidth: 0 }}>
+            {categoriesSection}{/* A line between browsing categories and the parts list, so the two read as separate sections. */}
+            <Divider style={{ margin: 0 }} />
+
+            {resultsCard}
           </Flex>
         </Flex>
       </Flex>
