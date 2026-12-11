@@ -65,7 +65,6 @@ import {
   message,
   Pagination,
   Segmented,
-  Select,
   Table,
   Typography,
   theme,
@@ -73,22 +72,12 @@ import {
 import { setLastScopedProjectId } from "../lastProjectScope";
 import { shellContentRailStyle } from "../shellContentRail";
 
-type SortKey = "relevance" | "figure" | "name";
 type ResultsView = "cards" | "table";
 
 const PAGE_SIZES = [12, 24, 48] as const;
 const DEFAULT_PAGE_SIZE = 24;
 
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: "relevance", label: "Relevance" },
-  { value: "figure", label: "Figure number A–Z" },
-  { value: "name", label: "Name A–Z" },
-];
-
-const byText = (a: string, b: string) =>
-  a.localeCompare(b, "en", { numeric: true, sensitivity: "base" });
-
-/** Filters, category, search, sort, view and page live in the URL, so reload, a shared link and Back keep them. */
+/** Filters, category, search, view and page live in the URL, so reload, a shared link and Back keep them. V1 has no sorting (PRD). */
 function readFilters(params: URLSearchParams): Filters {
   const next = { ...EMPTY_PART_SEARCH_FILTERS };
   for (const key of PART_SEARCH_FILTER_KEYS) next[key] = params.getAll(key);
@@ -126,11 +115,6 @@ export function PartSearchPage() {
   const validPath = useMemo(() => nodes.map((n) => n.id), [nodes]);
   const query = params.get("q") ?? "";
   const filters = useMemo(() => readFilters(params), [params]);
-  const sort = (
-    SORT_OPTIONS.some((o) => o.value === params.get("sort"))
-      ? params.get("sort")
-      : "relevance"
-  ) as SortKey;
   const view: ResultsView = params.get("view") === "table" ? "table" : "cards";
   const pageSizeParam = Number(params.get("pageSize"));
   const pageSize = (PAGE_SIZES as readonly number[]).includes(pageSizeParam)
@@ -200,20 +184,14 @@ export function PartSearchPage() {
   );
   const results = useMemo(() => {
     const list = inScope.filter((p) => matchesPartSearchFilters(p, filters));
-    if (sort === "figure")
-      return [...list].sort((a, b) => byText(a.figure, b.figure));
-    if (sort === "name")
-      return [...list].sort((a, b) =>
-        byText(partSearchDisplayName(a), partSearchDisplayName(b)),
-      );
-    // Relevance: the exact figure first, then figures that start with the search. Ties keep the catalog order.
+    // No sort control in V1. Relevance: the exact figure first, then figures that start with the search. Ties keep the catalog order.
     return query
       ? [...list].sort(
           (a, b) =>
             partSearchRelevance(b, query) - partSearchRelevance(a, query),
         )
       : list;
-  }, [inScope, filters, sort, query]);
+  }, [inScope, filters, query]);
 
   const filterOptions = useMemo(() => {
     const options = {} as Record<PartSearchFilterKey, string[]>;
@@ -256,7 +234,7 @@ export function PartSearchPage() {
   const from = (page - 1) * pageSize;
   const to = Math.min(from + pageSize, total);
   const visible = results.slice(from, to);
-  // Opens the shared part page. Back returns to this exact view: category, search, filters, sort and page stay.
+  // Opens the shared part page. Back returns to this exact view: category, search, filters and page stay.
   const openPart = (item: PartSearchPart) =>
     navigate(unifiedSearchPartPath(partSearchPartKey(item)), {
       state: {
@@ -438,21 +416,6 @@ export function PartSearchPage() {
                   <Typography.Text style={{ color: token.colorTextSecondary }}>{partsLabel(total)}</Typography.Text>
                 </Flex>
   );
-  const sortControl = (
-    <Flex align="center" gap={token.paddingXS}>
-                    <Typography.Text id="part-search-sort-label" style={{ color: token.colorTextSecondary, whiteSpace: "nowrap" }}>
-                      Sort by
-                    </Typography.Text>
-                    <Select<SortKey>
-                      size="middle"
-                      aria-labelledby="part-search-sort-label"
-                      value={sort}
-                      options={SORT_OPTIONS}
-                      onChange={(value) => update({ sort: value === "relevance" ? null : value })}
-                      style={{ width: token.controlHeight * 5.5 }}
-                    />
-                  </Flex>
-  );
   const viewSwitch = (
     <Segmented<ResultsView>
                     aria-label="Results view"
@@ -514,10 +477,7 @@ export function PartSearchPage() {
               >
                 <Flex justify="space-between" align="center" wrap="wrap" gap={token.paddingSM}>
                   {listTitle}
-                  <Flex align="center" gap={token.paddingMD}>
-                    {sortControl}
-                    {viewSwitch}
-                  </Flex>
+                  {viewSwitch}
                 </Flex>
                 {hasTags ? (
                   <Flex gap={token.marginXS} wrap="wrap" align="center">
